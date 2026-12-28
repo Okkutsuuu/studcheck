@@ -2,6 +2,8 @@
 -- studcheck.py writes config.luau next to this file and reads the lines that start with @@.
 local cfg = require("./config")
 local V3, up = Vector3.new, Vector3.yAxis
+local say, lines = print, {} -- the engine cuts off long output, so everything is kept here and sent in pages at the end
+local function print(line) table.insert(lines, line) end
 local HOUSE, SMALL, TOUCH = 60, 16, 0.1 -- wider than HOUSE is a map, not an object; a model up to SMALL is one thing; a gap below TOUCH is contact
 
 local errors, born, person = require("./boot")(cfg.wait)
@@ -193,6 +195,9 @@ local function walk(c, family)
 	end
 end
 walk(workspace, nil)
+local sorted = {} for _, t in things do sorted[t] = string.format("%s %.2f %.2f %.2f %.2f", t.name, t.mid.X, t.mid.Y, t.mid.Z, t.size.Magnitude) end
+table.sort(things, function(a, b) return sorted[a] < sorted[b] end) -- the same order every time, so the same numbers
+for i, t in things do t.id = i end
 local kin = {} -- things of one kind: the same name, or for unnamed parts the same make
 for _, t in things do
 	local key = base(t.name)
@@ -319,13 +324,22 @@ for _, f in floating do
 	local t, same = f.t, hang[f.t.kin]
 	local gap, on
 	if f.whole then gap, on = clearance(t) end
+	local rise, roof -- a lamp just under the ceiling belongs up there, not on the floor
+	if f.whole then
+		for _, p in t.parts do for _, at in skin(p) do
+			local hit = at.Y > t.hi.Y - 0.3 and workspace:Raycast(at - up * 0.05, up * 4, notSelf(t))
+			if hit and (not rise or hit.Distance - 0.05 < rise) then rise, roof = hit.Distance - 0.05, hit.Instance end
+		end end
+		if rise and (rise < 0.05 or gap and rise > gap * 0.6) then rise = nil end
+	end
 	local habit = same >= 3 and same * 2 >= #t.kin
 	local text = if gap and gap < 0.05 then `it is not attached to the ground, nor is {on.Name} under it` elseif gap then `nothing holds it up: {n1(gap)} studs of air down to {on.Name}` else "nothing holds it up, and nothing is below it"
+	if rise then text = `it hangs {n1(rise)} studs below {roof.Name}, attached to nothing` end
 	if not f.whole then text = `{#f.comp} of its {#t.parts} parts are not attached to the rest` end
 	if f.n > 1 then text ..= `; {f.n - 1} more things rest on it` end
 	if habit then
 		if not habits[t.kin] then habits[t.kin] = true report("FLOATING", false, t, `{same} of the {#t.kin} things of this kind hang in the air, so probably on purpose`) end
-	else report("FLOATING", not habit and (not gap or gap < math.max(6, t.size.Y * 1.5)) and t.size.X < 20, t, text, { drop = if gap and gap > 0.05 and gap < 25 then gap else nil, part = if f.whole then nil else loose(f.comp) }) end
+	else report("FLOATING", not habit and (not gap or gap < math.max(6, t.size.Y * 1.5)) and t.size.X < 20, t, text, { drop = if rise then -rise elseif gap and gap > 0.05 and gap < 25 then gap else nil, part = if f.whole then nil else loose(f.comp) }) end
 end
 
 ----- how things stand, compared with others of their kind
@@ -516,11 +530,12 @@ local function overlap(a, b) -- how deep two boxes are in each other, and the sh
 	end end
 	return best, way
 end
+local function wet(o) local n = string.lower(o.name) for _, w in { "water", "lake", "river", "pond", "ocean", "pool", "sea" } do if string.match(n, `%f[%a]{w}%f[%A]`) or string.match(n, w .. "$") or string.match(o.name, `^{string.upper(string.sub(w, 1, 1))}{string.sub(w, 2)}%u`) then return true end end return false end
 for _, t in things do
 	local hosts = {}
 	for _, p in t.parts do for q in near[p] do
 		local o = thingOf[q]
-		if o ~= t and (o.vol > t.vol or o.vol == t.vol and o.id > t.id) then
+		if o ~= t and not wet(o) and (o.vol > t.vol or o.vol == t.vol and o.id > t.id) then
 			local deep, way = overlap(p, q)
 			if deep > 0.15 then
 				local h = hosts[o] or { deep = 0, parts = {}, n = 0 }
@@ -935,15 +950,32 @@ for _, t in things do -- something right in front of a door
 	end
 end
 
+----- how things stand to each other
+if not cfg.plain then require("./relations")(things, thingOf, near, box, shape, stand, report, function(p) return p.Size.Y > 5 and long(p) > 5 and thingOf[p] and math.max(thingOf[p].size.X, thingOf[p].size.Z) > 5 end) end
+
+----- does it stand as the builder said it would, before it was built?
+if cfg.plan then
+	local n = #found
+	require("./plan")(game:GetService("HttpService"):JSONDecode(cfg.plan), shape, box, thingOf, report, print)
+	local first = table.move(found, n + 1, #found, 1, {})
+	found = table.move(found, 1, n, #first + 1, first)
+end
+
 ----- where to look from: as few views as show everything well, from places a player can stand
 local FOV, WIDE = 60, 1.02 -- up and down in degrees; half the width of the picture, as a tangent
 local HIGH = math.tan(math.rad(FOV / 2))
 local function hash(t) -- changes when the thing moves, turns or grows
-	local h = 7
-	local c = t.main.CFrame
-	local key = string.format("%s %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f", t.name, t.mid.X, t.mid.Y, t.mid.Z, t.size.X, t.size.Y, t.size.Z, c.LookVector.X, c.UpVector.X)
-	for k = 1, #key do h = (h * 31 + string.byte(key, k)) % 4294967291 end
-	return string.format("%x", h)
+	local sum = 0
+	for _, p in t.parts do -- in any order, so the parts are added up
+		local h, c = 7, p.CFrame
+		local key = string.format("%s %s %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f", t.name, p.Name, p.Position.X, p.Position.Y, p.Position.Z, p.Size.X, p.Size.Y, p.Size.Z,
+			c.LookVector.X, c.LookVector.Y, c.LookVector.Z, c.UpVector.X, c.UpVector.Y, c.UpVector.Z)
+		key = string.gsub(key, "%-0%.0", "0.0")
+		for _, d in p:GetDescendants() do if d:IsA("TextLabel") or d:IsA("TextButton") then key ..= d.Text end end
+		for k = 1, #key do h = (h * 31 + string.byte(key, k)) % 4294967291 end
+		sum = (sum + h) % 4294967291
+	end
+	return string.format("%x", sum)
 end
 local old = nil
 if cfg.old then old = {} for _, h in cfg.old do old[h] = true end end
@@ -1047,7 +1079,6 @@ for _, t in want do if not best[t] then table.insert(unseen, t.name) end end
 ----- answer
 local http = game:GetService("HttpService")
 for _, e in errors do unknown += 1 if unknown <= 5 then print("@@E " .. http:JSONEncode({ string.sub(e, 1, 300) })) end end
-for i = 1, math.min(#found, 160) do print("@@F " .. http:JSONEncode(found[i])) end
 local boxes, meshes = 0, 0
 for _, p in parts do if p:IsA("MeshPart") then meshes += 1 end end
 print("@@S " .. http:JSONEncode({ parts = #parts, things = #things, found = #found, errors = #errors, terrain = hasTerrain, meshes = meshes, comps = #comps, wanted = #want, unseen = #unseen, stand = (function() local n = 0 for _ in stand do n += 1 end return n end)() }))
@@ -1078,7 +1109,7 @@ for i, v in views do
 	table.sort(shows, function(a, b) return a[2] < b[2] end)
 	print("@@V " .. http:JSONEncode({ n = i, eye = { v.eye.X, v.eye.Y, v.eye.Z }, look = { v.look.X, v.look.Y, v.look.Z }, shows = shows }))
 end
-for _, t in things do if listed[t] then print("@@T " .. http:JSONEncode({ t.id, t.name, where(t.mid), where(t.size), t.inst:GetFullName() })) end end
+for _, t in things do if listed[t] then print("@@T " .. http:JSONEncode({ t.id, t.name, where(t.mid), where(t.size), t.inst:GetFullName(), t.hash })) end end
 
 local told, samples = {}, require("./samples")
 for _, p in parts do -- the biggest of each uploaded model, and which way round Roblox turned it when it was uploaded
@@ -1109,4 +1140,34 @@ for _, d in workspace:GetDescendants() do -- what signs say, where they are and 
 		end
 	end
 end
-print("@@DONE")
+local alike = {}
+for _, f in found do if f.kind == "CLASH" and f.sure then local k = base(f.name) .. ">" .. string.gsub(f.into or "", "[%d_%s].*$", "") alike[k] = alike[k] or {} table.insert(alike[k], f) end end
+for _, L in alike do if #L >= 3 then for _, f in L do f.sure = false f.text ..= `; {#L} of this kind are like that, so perhaps on purpose` end end end
+
+local told, last, n = {}, {}, 0 -- a fence of 100 posts must not hide the rest
+for _, sure in { true, false } do for _, f in found do
+	if f.sure ~= sure then continue end
+	local k = `{f.kind} {base(f.name)} {sure}`
+	told[k] = (told[k] or 0) + 1
+	if told[k] <= 8 and n < 120 then n += 1 f.same = k last[k] = f end
+end end
+for k, f in last do if told[k] > 8 then f.text ..= ` (and {told[k] - 8} more of its kind)` end end
+for _, sure in { true, false } do for _, f in found do if f.same and f.sure == sure then f.same = nil print("@@F " .. http:JSONEncode(f)) end end end
+if cfg.read then require("./read")(want, things, thingOf, touch, box, shape, print) end
+-- What was found must come from one run of the map, and so must the places to look from. The other lines only depend on the map, so each may come from another run.
+local WHOLE = { S = 1, F = 1, E = 1, N = 1, P = 1, V = 2 }
+local groups, sum = { {}, {} }, 7
+for _, l in lines do
+	local g = WHOLE[string.sub(l, 3, 3)]
+	if g then table.insert(groups[g], l) else table.insert(groups, { l }) end
+end
+for _, t in things do sum += math.round((t.mid.X * 7 + t.mid.Y * 5 + t.mid.Z * 3) * 10) end
+local pages, size = { {} }, 0
+for _, g in groups do
+	local n = 0 for _, l in g do n += #l + 1 end
+	if size > 0 and size + n > cfg.room then table.insert(pages, {}) size = 0 end
+	size += n
+	table.move(g, 1, #g, #pages[#pages] + 1, pages[#pages])
+end
+for _, l in pages[cfg.page] or {} do say(l) end
+say(`@@DONE {#(pages[cfg.page] or {})} {#pages} {sum}`)

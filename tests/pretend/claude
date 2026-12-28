@@ -1,0 +1,9 @@
+#!/usr/bin/env python3
+# stands in for the claude command in tests/flow.py: free, and always the same answer
+import json, os, re, sys
+said = " ".join(c.get("text", "") for c in json.loads(sys.stdin.read())["message"]["content"])
+if os.environ.get("PRETEND") == "broken": sys.exit("no connection")
+thing = re.search(r" (\d+) \S*(?:ExtractorHood|Ramp)", said.replace("\n", " "))
+if "The things to check:" in said: answer = {"right_hints": [], "claims": [{"thing": int(thing[1]), "part": "", "problem": "PRETEND" + "".join(re.findall(r"Ramp .*?( slope low to \w+)", said)), "fix": "none", "bet": 90}] if thing else []}
+else: answer = []
+print(json.dumps({"type": "result", "result": "First [1] {some} words. " + json.dumps(answer), "total_cost_usd": 0.01}))
