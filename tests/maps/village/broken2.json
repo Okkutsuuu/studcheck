@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "Rowboat",
+  "position": [
+   -6.96,
+   0.7,
+   99.4
+  ],
+  "type": "geometry",
+  "what": "The red rowboat lies too close to the dock: one of the dock's piles goes straight through it."
+ },
+ {
+  "id": 2,
+  "name": "LampPost",
+  "position": [
+   5.2,
+   10.47,
+   119
+  ],
+  "type": "geometry",
+  "what": "The lamp post on the dock stands over the edge, with most of its base above the water."
+ },
+ {
+  "id": 3,
+  "name": "Bucket",
+  "position": [
+   0,
+   11.5,
+   14
+  ],
+  "type": "geometry",
+  "what": "The bucket in the well floats below the end of its rope with a gap of 0.75 studs."
+ },
+ {
+  "id": 4,
+  "name": "VegetableBed",
+  "position": [
+   -47,
+   11.68,
+   -10.2
+  ],
+  "type": "geometry",
+  "what": "The bed with red cabbages lies across the garden fence: the posts and rails go through the soil and the cabbages."
+ },
+ {
+  "id": 5,
+  "name": "TowerHigh",
+  "position": [
+   111.88,
+   40.5,
+   -7.49
+  ],
+  "type": "geometry",
+  "what": "The top white section of the lighthouse is 1.5 studs off the axis of the tower, so it overhangs on one side."
+ },
+ {
+  "id": 6,
+  "name": "Roof",
+  "position": [
+   -58.18,
+   12.18,
+   62
+  ],
+  "type": "geometry",
+  "what": "The roof of the boat shed slopes the wrong way: the front posts poke through it and there is a gap above the back wall."
+ },
+ {
+  "id": 7,
+  "name": "Bench",
+  "position": [
+   -30,
+   32.67,
+   -83
+  ],
+  "type": "geometry",
+  "what": "The bench at the viewpoint is sunk into the ground, with its seat at ankle height."
+ },
+ {
+  "id": 8,
+  "name": "Bed",
+  "position": [
+   56.78,
+   10.4,
+   13.85
+  ],
+  "type": "geometry",
+  "what": "The bed in the harbour master's house is pushed into the side wall and shows on the outside of the house."
+ },
+ {
+  "id": 9,
+  "name": "HandCart",
+  "position": [
+   11.23,
+   9.68,
+   13.8
+  ],
+  "type": "geometry",
+  "what": "The wheels of the hand cart are too small and hang 0.6 studs above the ground."
+ },
+ {
+  "id": 10,
+  "name": "Signpost",
+  "position": [
+   2.53,
+   11.77,
+   -10.89
+  ],
+  "type": "sense",
+  "what": "The LIGHTHOUSE board of the signpost points west, while the lighthouse is in the east (board centre 2.64, 14.07, -11.27)."
+ },
+ {
+  "id": 11,
+  "name": "WoodPile",
+  "position": [
+   31.71,
+   13.59,
+   -23.59
+  ],
+  "type": "sense",
+  "what": "The pile of firewood lies right in front of the net maker's front door and blocks the way in."
+ },
+ {
+  "id": 12,
+  "name": "Stove",
+  "position": [
+   -55.98,
+   16.45,
+   21.8
+  ],
+  "type": "sense",
+  "what": "The stove in the fisherman's house has its fire door against the back wall, so nobody can reach it."
+ },
+ {
+  "id": 13,
+  "name": "BreadStall",
+  "position": [
+   14.03,
+   12.24,
+   5
+  ],
+  "type": "sense",
+  "what": "The bread stall has its back to the market square: its counter faces outwards, away from the customers."
+ },
+ {
+  "id": 14,
+  "name": "Scarecrow",
+  "position": [
+   62,
+   7.64,
+   62
+  ],
+  "type": "sense",
+  "what": "The scarecrow stands on the beach, far from the vegetable garden it should guard."
+ }
+]

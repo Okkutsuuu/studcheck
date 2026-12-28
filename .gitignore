@@ -1,0 +1,4 @@
+bin/rbx-headless
+__pycache__/
+.DS_Store
+studcheck-out/

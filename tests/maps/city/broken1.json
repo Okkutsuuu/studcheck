@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "CrosswalkEast",
+  "position": [
+   19.0,
+   0.25,
+   0.0
+  ],
+  "type": "geometry",
+  "what": "The east crosswalk is laid out the wrong way round: its stripes run in a row along the middle of Main Street instead of side by side across it from kerb to kerb."
+ },
+ {
+  "id": 2,
+  "name": "Dumpster",
+  "position": [
+   -66.0,
+   2.95,
+   -62.4
+  ],
+  "type": "geometry",
+  "what": "The dumpster behind the diner is pushed through the back wall, so part of it sticks into the kitchen between the sink and the stove."
+ },
+ {
+  "id": 3,
+  "name": "PendantLamp",
+  "position": [
+   -46.5,
+   9.58,
+   -36.0
+  ],
+  "type": "geometry",
+  "what": "The east pendant lamp in the diner hangs from nothing: its cord ends 1.2 studs below the ceiling."
+ },
+ {
+  "id": 4,
+  "name": "Roof",
+  "position": [
+   53.0,
+   13.5,
+   -42.0
+  ],
+  "type": "geometry",
+  "what": "The clothing store's roof is too short (26 studs deep on a 32 deep building), leaving open gaps behind the front wall and before the back wall."
+ },
+ {
+  "id": 5,
+  "name": "Handrail",
+  "position": [
+   81.8,
+   10.0,
+   -42.25
+  ],
+  "type": "geometry",
+  "what": "The handrail of the apartment stairs slopes the opposite way to the steps, high at the bottom and buried in the steps at the top."
+ },
+ {
+  "id": 6,
+  "name": "Painting",
+  "position": [
+   87.1,
+   19.4,
+   -32.03
+  ],
+  "type": "geometry",
+  "what": "The painting in the flat is turned 90 degrees, so it stands out from the wall and cuts through it into the hallway instead of hanging flat."
+ },
+ {
+  "id": 7,
+  "name": "TrashBin",
+  "position": [
+   53.0,
+   1.85,
+   60.0
+  ],
+  "type": "geometry",
+  "what": "The park trash bin is placed at road height and is sunk 0.6 studs into the lawn."
+ },
+ {
+  "id": 8,
+  "name": "Seesaw",
+  "position": [
+   38.0,
+   2.94,
+   97.0
+  ],
+  "type": "geometry",
+  "what": "The seesaw plank is tilted too steeply, so its low end is buried in the ground."
+ },
+ {
+  "id": 9,
+  "name": "WhiteSedan",
+  "position": [
+   -59.0,
+   2.5,
+   63.0
+  ],
+  "type": "geometry",
+  "what": "The white sedan is parked too far forward: its front wheels are inside the concrete wheel stop and its nose passes the end of the stall."
+ },
+ {
+  "id": 10,
+  "name": "Billboard",
+  "position": [
+   -72.0,
+   11.3,
+   80.0
+  ],
+  "type": "sense",
+  "what": "The Fizz-Up billboard is turned with its back to Main Street and the parking lot, so its message faces only the empty edge of the map."
+ },
+ {
+  "id": 11,
+  "name": "Tree",
+  "position": [
+   48.0,
+   8.17,
+   38.0
+  ],
+  "type": "sense",
+  "what": "A tree grows in the middle of the park's entrance path and blocks the way."
+ },
+ {
+  "id": 12,
+  "name": "ExtractorHood",
+  "position": [
+   -72.0,
+   10.75,
+   -59.5
+  ],
+  "type": "sense",
+  "what": "The extractor hood hangs over the sink instead of over the stove, which has nothing above it."
+ },
+ {
+  "id": 13,
+  "name": "Wardrobe",
+  "position": [
+   101.8,
+   17.8,
+   -47.2
+  ],
+  "type": "sense",
+  "what": "The wardrobe stands right in the bedroom doorway, so nobody can get into the bedroom."
+ },
+ {
+  "id": 14,
+  "name": "CityBus",
+  "position": [
+   61.93,
+   4.7,
+   9.2
+  ],
+  "type": "sense",
+  "what": "The city bus at the stop points west in the eastbound lane, against the traffic, with its door on the road side instead of the bus stop side."
+ }
+]

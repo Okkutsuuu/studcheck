@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "Bench",
+  "position": [
+   8.5,
+   2.9,
+   68.0
+  ],
+  "type": "geometry",
+  "what": "The bench on the east side of the main path hovers 1 stud above the grass: its legs end at the height of the path, not at the ground they stand over."
+ },
+ {
+  "id": 2,
+  "name": "TrashCan",
+  "position": [
+   36.0,
+   1.2,
+   46.0
+  ],
+  "type": "geometry",
+  "what": "The trash can next to the south-east bench is sunk 1.3 studs into the plaza tiles, so almost half of it is under the floor."
+ },
+ {
+  "id": 3,
+  "name": "Tile",
+  "position": [
+   4.0,
+   0.5,
+   -28.0
+  ],
+  "type": "geometry",
+  "what": "A blue tile lies in exactly the same place as an ordinary floor tile in front of the middle portal, so the two top faces share one plane and flicker."
+ },
+ {
+  "id": 4,
+  "name": "Wheel",
+  "position": [
+   -41.14,
+   6.5,
+   -41.14
+  ],
+  "type": "geometry",
+  "what": "The wheel of the spin wheel is far too big for its stand: it cuts into the base, swallows the pointer and covers part of the title board."
+ },
+ {
+  "id": 5,
+  "name": "Shopkeeper",
+  "position": [
+   -36.56,
+   4.1,
+   22.5
+  ],
+  "type": "geometry",
+  "what": "The shopkeeper of the upgrade shop stands inside the counter instead of behind it."
+ },
+ {
+  "id": 6,
+  "name": "Egg",
+  "position": [
+   40.0,
+   6.8,
+   12.0
+  ],
+  "type": "geometry",
+  "what": "The egg of the common egg stand is smaller than the others and hovers 0.4 studs above its dish instead of resting on it."
+ },
+ {
+  "id": 7,
+  "name": "RoofBack",
+  "position": [
+   -76.0,
+   10.6,
+   43.5
+  ],
+  "type": "geometry",
+  "what": "The back half of the gazebo roof is not turned round, so it slopes the same way as the front half and the roof is a saw tooth instead of a gable."
+ },
+ {
+  "id": 8,
+  "name": "Tree",
+  "position": [
+   67.79,
+   35.16,
+   -6.5
+  ],
+  "type": "geometry",
+  "what": "The tree on the sky island stands on the very rim, with about half of its trunk over the edge in the air."
+ },
+ {
+  "id": 9,
+  "name": "LampPost",
+  "position": [
+   -15.5,
+   5.9,
+   -39.2
+  ],
+  "type": "geometry",
+  "what": "The lamp post between the candy and space portals stands too close to the candy portal: its foot is stuck in the side of the portal's step."
+ },
+ {
+  "id": 10,
+  "name": "Leaderboard",
+  "position": [
+   40.0,
+   8.85,
+   -40.0
+  ],
+  "type": "sense",
+  "what": "The leaderboard is turned to the outer corner of the plaza, so players see only its blank back."
+ },
+ {
+  "id": 11,
+  "name": "SHOPSArrow",
+  "position": [
+   11.75,
+   7.5,
+   44.0
+  ],
+  "type": "sense",
+  "what": "The SHOPS arrow on the signpost points east to the eggs, but all the shops are on the west side."
+ },
+ {
+  "id": 12,
+  "name": "JumpPlatform6",
+  "position": [
+   81.5,
+   28.0,
+   17.5
+  ],
+  "type": "sense",
+  "what": "The last platform of the jumping course is 8 studs higher than the one before (all the others rise 4), more than a player can jump, so the sky island cannot be reached."
+ },
+ {
+  "id": 13,
+  "name": "Planter",
+  "position": [
+   -44.0,
+   8.25,
+   40.0
+  ],
+  "type": "sense",
+  "what": "A tree planter stands in the middle of the opening to the garden path, right in front of the garden arch, and blocks the way."
+ },
+ {
+  "id": 14,
+  "name": "Bush",
+  "position": [
+   4.32,
+   2.2,
+   24.0
+  ],
+  "type": "sense",
+  "what": "A bush grows straight out of the paved plaza floor in the middle of the walk from the entrance to the fountain, where there is no soil or grass."
+ }
+]

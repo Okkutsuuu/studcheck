@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "BridgeRamp",
+  "position": [
+   0.0,
+   0.5,
+   100.0
+  ],
+  "type": "geometry",
+  "what": "The ramp at the outer end of the bridge is turned 180 degrees: its tall edge faces the road and its thin edge meets the bridge deck, so arriving players hit two ledges instead of a slope."
+ },
+ {
+  "id": 2,
+  "name": "HandRail",
+  "position": [
+   5.6,
+   5.7,
+   84.0
+  ],
+  "type": "geometry",
+  "what": "The hand rail on the east side of the bridge floats about 1 stud above its posts; the west one rests on them."
+ },
+ {
+  "id": 3,
+  "name": "Canopy",
+  "position": [
+   26.0,
+   8.8,
+   42.0
+  ],
+  "type": "geometry",
+  "what": "The striped canopy of the market stall slopes the wrong way: it hangs in the air above the front posts and the rear posts stick out through it."
+ },
+ {
+  "id": 4,
+  "name": "Bucket",
+  "position": [
+   -45.0,
+   3.34,
+   22.6
+  ],
+  "type": "geometry",
+  "what": "The water bucket in the stable is about three times too big, 4 studs wide and high, nearly as tall as a person."
+ },
+ {
+  "id": 5,
+  "name": "Chandelier",
+  "position": [
+   0.0,
+   12.7,
+   -28.0
+  ],
+  "type": "geometry",
+  "what": "The middle chandelier in the great hall hangs too low: its chain ends 1.7 studs under the cross beam, so it is attached to nothing."
+ },
+ {
+  "id": 6,
+  "name": "Torch",
+  "position": [
+   -52.4,
+   9.83,
+   42.0
+  ],
+  "type": "geometry",
+  "what": "The torch on the west wall floats 2.6 studs in front of the wall."
+ },
+ {
+  "id": 7,
+  "name": "Tree",
+  "position": [
+   30.81,
+   1.9,
+   112.0
+  ],
+  "type": "geometry",
+  "what": "The tree east of the road is sunk 5.6 studs into the ground, so the leaves almost touch the grass and hardly any trunk is left."
+ },
+ {
+  "id": 8,
+  "name": "Crate",
+  "position": [
+   43.6,
+   5.2,
+   43.2
+  ],
+  "type": "geometry",
+  "what": "The small top crate by the south-east corner rests only on a corner of the crates below; most of it, with its centre, hangs over nothing."
+ },
+ {
+  "id": 9,
+  "name": "Bench",
+  "position": [
+   -32.3,
+   2.2,
+   -39.6
+  ],
+  "type": "geometry",
+  "what": "The garden bench stands in the same place as the tree: the trunk goes through the seat."
+ },
+ {
+  "id": 10,
+  "name": "HayBale",
+  "position": [
+   51.0,
+   2.4,
+   16.3
+  ],
+  "type": "sense",
+  "what": "A bale of dry hay lies against the burning forge in the smithy, a fire hazard; hay belongs in the stables."
+ },
+ {
+  "id": 11,
+  "name": "ArcheryTarget",
+  "position": [
+   28.0,
+   4.25,
+   -49.52
+  ],
+  "type": "sense",
+  "what": "The archery target faces the north wall a few studs behind it, so nobody can shoot at its painted side; the yard sees only the back and legs."
+ },
+ {
+  "id": 12,
+  "name": "WeaponRack",
+  "position": [
+   52.8,
+   4.9,
+   -1.81
+  ],
+  "type": "sense",
+  "what": "The weapon rack stands across the foot of the wall stairs, so the only way up to the wall walk is blocked."
+ },
+ {
+  "id": 13,
+  "name": "Portcullis",
+  "position": [
+   0.0,
+   3.75,
+   62.0
+  ],
+  "type": "sense",
+  "what": "The portcullis is down in the gateway while the gate doors behind it are open, so players who spawn outside cannot walk into the castle."
+ },
+ {
+  "id": 14,
+  "name": "Tree",
+  "position": [
+   -42.0,
+   4.25,
+   83.26
+  ],
+  "type": "sense",
+  "what": "A tree grows in the middle of the moat, out of the water."
+ }
+]

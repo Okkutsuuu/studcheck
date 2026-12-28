@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "Torch",
+  "position": [
+   -53.6,
+   9.83,
+   42.0
+  ],
+  "type": "geometry",
+  "what": "The torch on the west curtain wall floats in the air about 1.4 studs away from the wall it should be mounted on."
+ },
+ {
+  "id": 2,
+  "name": "Horse",
+  "position": [
+   -47.13,
+   4.02,
+   11.0
+  ],
+  "type": "geometry",
+  "what": "The pale horse is sunk about 1.1 studs into the stable floor, so its legs go through the straw and the paving."
+ },
+ {
+  "id": 3,
+  "name": "Chandelier",
+  "position": [
+   0.0,
+   14.4,
+   -19.0
+  ],
+  "type": "geometry",
+  "what": "The chandelier nearest the door hangs from nothing: its chain ends 1 stud below the ceiling and 2.5 studs beside the cross beam that should carry it."
+ },
+ {
+  "id": 4,
+  "name": "BridgeRamp",
+  "position": [
+   0.0,
+   0.5,
+   100.0
+  ],
+  "type": "geometry",
+  "what": "The ramp at the outer end of the bridge is turned round: its high end faces the road as a 1 stud ledge and it slopes down towards the bridge deck."
+ },
+ {
+  "id": 5,
+  "name": "Well",
+  "position": [
+   18.0,
+   6.75,
+   18.0
+  ],
+  "type": "geometry",
+  "what": "One half of the well's roof is turned the wrong way, so both halves slope to the same side and form a saw tooth instead of a gable."
+ },
+ {
+  "id": 6,
+  "name": "WeaponRack",
+  "position": [
+   19.19,
+   4.9,
+   -30.0
+  ],
+  "type": "geometry",
+  "what": "The weapon rack is pushed into the east wall of the great hall: its posts, rail and the upper half of the spears are inside the wall."
+ },
+ {
+  "id": 7,
+  "name": "Banner",
+  "position": [
+   17.0,
+   11.07,
+   -21.65
+  ],
+  "type": "geometry",
+  "what": "The red banner on the hall's east wall is turned 90 degrees, so it sticks out edge-on and passes through the wall, its pole showing outside."
+ },
+ {
+  "id": 8,
+  "name": "NoticeBoard",
+  "position": [
+   -11.0,
+   4.0,
+   40.0
+  ],
+  "type": "geometry",
+  "what": "The board of the notice board is too narrow for its two posts and floats between them without touching either."
+ },
+ {
+  "id": 9,
+  "name": "Tree",
+  "position": [
+   -149.32,
+   36.5,
+   -150.2
+  ],
+  "type": "geometry",
+  "what": "The big tree on the far hill floats a few studs above the top of the hill."
+ },
+ {
+  "id": 10,
+  "name": "Throne",
+  "position": [
+   0.0,
+   8.07,
+   -47.4
+  ],
+  "type": "sense",
+  "what": "The throne faces the back wall and turns its back on the hall and the tables."
+ },
+ {
+  "id": 11,
+  "name": "Tree",
+  "position": [
+   2.81,
+   7.5,
+   116.0
+  ],
+  "type": "sense",
+  "what": "A tree grows in the middle of the road, between the spawn and the bridge, blocking the way to the castle."
+ },
+ {
+  "id": 12,
+  "name": "SmithySign",
+  "position": [
+   -39.3,
+   8.02,
+   26.0
+  ],
+  "type": "sense",
+  "what": "The sign that says SMITHY hangs on the stables instead of the smithy."
+ },
+ {
+  "id": 13,
+  "name": "SuitOfArmour",
+  "position": [
+   0.4,
+   5.2,
+   -4.4
+  ],
+  "type": "sense",
+  "what": "A suit of armour stands in the middle of the great hall's doorway, in the way of everybody who enters, instead of beside the dais opposite its twin."
+ },
+ {
+  "id": 14,
+  "name": "HayBale",
+  "position": [
+   52.2,
+   2.4,
+   16.6
+  ],
+  "type": "sense",
+  "what": "A hay bale lies in the smithy right against the burning forge, where it has no business and would catch fire."
+ }
+]

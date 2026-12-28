@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "Part",
+  "position": [
+   -10.2,
+   18,
+   40
+  ],
+  "type": "geometry",
+  "what": "The red flag hangs about one stud away from the flag pole, attached to nothing."
+ },
+ {
+  "id": 2,
+  "name": "Tree",
+  "position": [
+   24,
+   7.5,
+   29
+  ],
+  "type": "geometry",
+  "what": "The tree stands so close to the front of the school that its crown goes through the wall and window into the principal's office."
+ },
+ {
+  "id": 3,
+  "name": "Locker",
+  "position": [
+   24.4,
+   4.25,
+   4.75
+  ],
+  "type": "geometry",
+  "what": "The three red lockers in the ground floor corridor stand closer together than they are wide, so they run into each other and their fronts flicker."
+ },
+ {
+  "id": 4,
+  "name": "Part",
+  "position": [
+   4.1,
+   17.2,
+   -9.2
+  ],
+  "type": "geometry",
+  "what": "The wooden top rail of the railing around the stair hole upstairs is too short: it stops after the third post and leaves the last post bare."
+ },
+ {
+  "id": 5,
+  "name": "Ladder",
+  "position": [
+   -31,
+   17.81,
+   10.38
+  ],
+  "type": "geometry",
+  "what": "The library ladder is tilted as if it leaned on the bookshelf, but stands too far from it and leans on nothing."
+ },
+ {
+  "id": 6,
+  "name": "Part",
+  "position": [
+   33.45,
+   4.9,
+   -14.5
+  ],
+  "type": "geometry",
+  "what": "The mirror in the toilets hangs too low: it cuts through the sinks and taps instead of hanging above them."
+ },
+ {
+  "id": 7,
+  "name": "Lamp",
+  "position": [
+   0,
+   9.35,
+   15
+  ],
+  "type": "geometry",
+  "what": "The round lamp in the entrance hall (cable and ball) floats: the cable ends 1.6 studs below the ceiling."
+ },
+ {
+  "id": 8,
+  "name": "Shelf",
+  "position": [
+   -25.25,
+   4,
+   -18
+  ],
+  "type": "geometry",
+  "what": "The bookshelf in classroom 1A is turned 14 degrees off the wall, so one back corner is inside the wall and the other end sticks out into the room."
+ },
+ {
+  "id": 9,
+  "name": "Part",
+  "position": [
+   30.9,
+   18.1,
+   -14
+  ],
+  "type": "geometry",
+  "what": "The grey microwave in the teachers' room sticks out over the edge of the counter, with most of it in the air."
+ },
+ {
+  "id": 10,
+  "name": "Part",
+  "position": [
+   -47.8,
+   2,
+   0
+  ],
+  "type": "sense",
+  "what": "The corridor bench stands right across the emergency exit and blocks it."
+ },
+ {
+  "id": 11,
+  "name": "Part",
+  "position": [
+   -48.2,
+   11,
+   21
+  ],
+  "type": "sense",
+  "what": "The cooker hood and its duct in the cafeteria kitchen hang above the fridge, while the stove has none."
+ },
+ {
+  "id": 12,
+  "name": "Piano",
+  "position": [
+   -2.3,
+   16.5,
+   -16
+  ],
+  "type": "sense",
+  "what": "The piano in the music room has its keys towards the wall, half a stud from it, so the stool stands behind it and nobody can play."
+ },
+ {
+  "id": 13,
+  "name": "Cupboard",
+  "position": [
+   -48.2,
+   17,
+   -16
+  ],
+  "type": "sense",
+  "what": "The cupboard in the lab stands in front of the blackboard and covers the middle of it."
+ },
+ {
+  "id": 14,
+  "name": "Chair",
+  "position": [
+   -19.5,
+   3.1,
+   -12.5
+  ],
+  "type": "sense",
+  "what": "One pupil's chair in classroom 1B is the wrong way round: its backrest is against the desk and it looks away from the blackboard."
+ }
+]

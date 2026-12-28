@@ -1,0 +1,16 @@
+[
+{"id": 1, "name": "Lamp", "position": [0.0, 10.45, 15.0], "type": "geometry", "what": "The hanging lamp in the entrance hall has a cable that stops one stud below the ceiling, so lamp and cable hang from nothing."},
+{"id": 2, "name": "Shelf", "position": [-25.25, 4.0, -18.0], "type": "sense", "what": "The bookshelf in classroom 1A stands with its open side against the wall, so only its back shows and the books cannot be reached."},
+{"id": 3, "name": "Chair", "position": [-11.3, 3.1, -12.5], "type": "geometry", "what": "A student chair in classroom 1B is pushed into its desk: seat, foot and backrest go through the desk's leg block and top."},
+{"id": 4, "name": "Toilet", "position": [29.6, 2.75, -24.05], "type": "geometry", "what": "The right-hand toilet stands in the stall divider, which cuts through its bowl, seat and tank."},
+{"id": 5, "name": "Plant", "position": [23.0, 3.65, -4.4], "type": "sense", "what": "The potted plant stands in the middle of the doorway to the toilets and blocks the way in."},
+{"id": 6, "name": "Computer", "position": [23.6, 5.25, 18.0], "type": "sense", "what": "The computer on the principal's desk shows its screen to the visitors and its back to the principal's chair."},
+{"id": 7, "name": "Bin", "position": [-31.0, 5.4, 20.5], "type": "sense", "what": "The trash bin stands on top of a cafeteria dining table instead of on the floor."},
+{"id": 8, "name": "Part", "position": [5.7, 15.7, -10.2], "type": "geometry", "what": "The railing around the upstairs stair hole is 0.7 studs past the edge of the floor, so its posts stand in the air over the hole."},
+{"id": 9, "name": "Lamp", "position": [-8.0, 14.15, 0.0], "type": "sense", "what": "A ceiling lamp panel lies on the floor in the middle of the second-floor corridor."},
+{"id": 10, "name": "Ladder", "position": [-31.0, 17.81, 11.05], "type": "geometry", "what": "The library ladder leans away from the bookshelf into the open room, with nothing holding it up."},
+{"id": 11, "name": "Cupboard", "position": [-25.25, 16.1, -18.0], "type": "geometry", "what": "The lab cupboard is sunk 0.9 studs into the floor, so its lowest board is buried."},
+{"id": 12, "name": "Part", "position": [20.8, 18.0, 19.2], "type": "geometry", "what": "The three paint pots hover 0.4 studs above the art room table."},
+{"id": 13, "name": "Part", "position": [30.7, 18.1, -14.0], "type": "geometry", "what": "The microwave in the teachers' room hangs almost entirely over the front edge of the counter, with only a sliver resting on it."},
+{"id": 14, "name": "Part", "position": [-10.4, 18.0, 40.0], "type": "geometry", "what": "The flag hangs in the air almost one stud away from its pole, not attached to it."}
+]

@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "Barrel",
+  "position": [
+   -13.0,
+   5.9,
+   149.6
+  ],
+  "type": "geometry",
+  "what": "The barrel stands over the outer edge of the dock head: most of it, its middle included, hangs in the air above the water."
+ },
+ {
+  "id": 2,
+  "name": "Rowboat",
+  "position": [
+   -6.66,
+   0.7,
+   99.36
+  ],
+  "type": "geometry",
+  "what": "The red rowboat floats too close to the dock, so a dock pile goes straight through its hull and floor."
+ },
+ {
+  "id": 3,
+  "name": "Bed",
+  "position": [
+   -50.24,
+   10.4,
+   34.03
+  ],
+  "type": "geometry",
+  "what": "The bed is pushed through the side wall of the fisherman's house and sticks out on the outside."
+ },
+ {
+  "id": 4,
+  "name": "Ladder",
+  "position": [
+   48.67,
+   17.15,
+   -14.98
+  ],
+  "type": "geometry",
+  "what": "The ladder that should lean on the net maker's eaves stands about 2.8 studs away from the house and leans on nothing."
+ },
+ {
+  "id": 5,
+  "name": "Stool",
+  "position": [
+   41.37,
+   14.69,
+   -32.52
+  ],
+  "type": "geometry",
+  "what": "The stool is more than twice as big as every other stool, with a seat higher than the table beside it."
+ },
+ {
+  "id": 6,
+  "name": "Picture",
+  "position": [
+   59.13,
+   14.4,
+   22.7
+  ],
+  "type": "geometry",
+  "what": "The picture hangs in the air 0.7 studs in front of the wall it should hang on."
+ },
+ {
+  "id": 7,
+  "name": "LampPost",
+  "position": [
+   60.0,
+   8.58,
+   4.6
+  ],
+  "type": "geometry",
+  "what": "The lamp post is sunk about 5 studs into the ground: its base is buried and its lantern is at half the height of the other lamps."
+ },
+ {
+  "id": 8,
+  "name": "Palm",
+  "position": [
+   76.36,
+   13.32,
+   57.45
+  ],
+  "type": "geometry",
+  "what": "The palm hovers about a stud above the beach, with its trunk not reaching the ground."
+ },
+ {
+  "id": 9,
+  "name": "SteppingStone",
+  "position": [
+   -33.0,
+   8.01,
+   20.8
+  ],
+  "type": "geometry",
+  "what": "The stepping stone stands on its edge, half buried like a wheel, while the others in the row lie flat."
+ },
+ {
+  "id": 10,
+  "name": "HandCart",
+  "position": [
+   42.0,
+   9.68,
+   21.05
+  ],
+  "type": "sense",
+  "what": "The hand cart is parked right across the front door of the harbour master's house, so nobody can get in or out."
+ },
+ {
+  "id": 11,
+  "name": "FishStall",
+  "position": [
+   -14.03,
+   12.24,
+   5.0
+  ],
+  "type": "sense",
+  "what": "The fish stall is turned round: its counter faces away from the market square and customers in the square see its back."
+ },
+ {
+  "id": 12,
+  "name": "Signpost",
+  "position": [
+   2.77,
+   11.77,
+   -10.5
+  ],
+  "type": "sense",
+  "what": "The LIGHTHOUSE board of the signpost points west, while the lighthouse is in the east."
+ },
+ {
+  "id": 13,
+  "name": "Lighthouse",
+  "position": [
+   113.02,
+   32.65,
+   -6.09
+  ],
+  "type": "sense",
+  "what": "The lighthouse is turned the wrong way: its door and step face the open sea, and the path ends at a blank wall."
+ },
+ {
+  "id": 14,
+  "name": "Rowboat",
+  "position": [
+   -21.93,
+   32.81,
+   -88.58
+  ],
+  "type": "sense",
+  "what": "A rowboat lies on top of the hill beside the viewpoint bench, 32 studs above the sea and far from any water."
+ }
+]

@@ -1,0 +1,156 @@
+[
+ {
+  "id": 1,
+  "name": "EpicEggStand",
+  "position": [
+   39.5,
+   5.05,
+   -18.5
+  ],
+  "type": "geometry",
+  "what": "The Epic Egg stand is too close to the Legendary one: their round bases run into each other, and there is a big gap to the Rare stand."
+ },
+ {
+  "id": 2,
+  "name": "PotionShop",
+  "position": [
+   -38.39,
+   10.1,
+   0.0
+  ],
+  "type": "geometry",
+  "what": "The whole potion shop floats 1.6 studs above the plaza, while the shops beside it stand on the tiles."
+ },
+ {
+  "id": 3,
+  "name": "Flagpole",
+  "position": [
+   19.61,
+   7.24,
+   55.0
+  ],
+  "type": "geometry",
+  "what": "The flagpole with the blue flag leans 13 degrees to the side; the red one stands upright."
+ },
+ {
+  "id": 4,
+  "name": "Parasol",
+  "position": [
+   40.0,
+   10.75,
+   22.0
+  ],
+  "type": "geometry",
+  "what": "The parasol of the ice cream cart floats about 1 stud above the end of its pole."
+ },
+ {
+  "id": 5,
+  "name": "RoofBack",
+  "position": [
+   -76.0,
+   10.6,
+   43.5
+  ],
+  "type": "geometry",
+  "what": "The back half of the gazebo roof is not turned round, so the two halves slope the same way like saw teeth instead of meeting in a ridge."
+ },
+ {
+  "id": 6,
+  "name": "Tree",
+  "position": [
+   66.09,
+   35.16,
+   -8.0
+  ],
+  "type": "geometry",
+  "what": "The tree of the sky island stands beyond the island's edge, with its trunk in the air."
+ },
+ {
+  "id": 7,
+  "name": "LavaPortal",
+  "position": [
+   24.0,
+   7.25,
+   -42.0
+  ],
+  "type": "geometry",
+  "what": "The lava portal is sunk 2.4 studs into the floor: its step is gone and it is lower than the other two portals."
+ },
+ {
+  "id": 8,
+  "name": "SpawnPad",
+  "position": [
+   0.0,
+   1.2,
+   84.0
+  ],
+  "type": "geometry",
+  "what": "The spawn pad is too big for the path: 14 studs wide on a 12 stud path, so its edges stick out over the grass in the air."
+ },
+ {
+  "id": 9,
+  "name": "SkyArch",
+  "position": [
+   33.0,
+   8.5,
+   34.0
+  ],
+  "type": "geometry",
+  "what": "The Sky Island arch is turned 90 degrees: it stands along the way to the jump platforms, not across it, so its pillars are in the way and nobody passes through it."
+ },
+ {
+  "id": 10,
+  "name": "JumpPlatform4",
+  "position": [
+   73.0,
+   16.0,
+   58.0
+  ],
+  "type": "sense",
+  "what": "The fourth jump platform is far from the third and the fifth, too far to jump, so the treasure on the sky island cannot be reached."
+ },
+ {
+  "id": 11,
+  "name": "WinnersPodium",
+  "position": [
+   -20.0,
+   4.35,
+   44.0
+  ],
+  "type": "sense",
+  "what": "The podium heights are the wrong way round: first place stands lowest and third place highest."
+ },
+ {
+  "id": 12,
+  "name": "SpinWheel",
+  "position": [
+   -41.0,
+   7.0,
+   -41.0
+  ],
+  "type": "sense",
+  "what": "The spin wheel faces the outside corner of the plaza; players see only the back of the wheel and of its sign."
+ },
+ {
+  "id": 13,
+  "name": "Signpost",
+  "position": [
+   10.0,
+   5.5,
+   42.2
+  ],
+  "type": "sense",
+  "what": "The signpost sends players the wrong way: SHOPS points east to the eggs and EGGS points west to the shops."
+ },
+ {
+  "id": 14,
+  "name": "Bench",
+  "position": [
+   -53.0,
+   2.9,
+   40.0
+  ],
+  "type": "sense",
+  "what": "A bench stands in the opening of the garden arch, across the path, and blocks the way to the garden."
+ }
+]
