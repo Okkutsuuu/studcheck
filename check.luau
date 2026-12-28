@@ -1,9 +1,17 @@
 -- Runs inside rbx-headless. Starts the game, lets it build its map, then measures every visible thing in it.
--- studcheck.py writes config.luau next to this file and reads the lines that start with @@.
+-- studcheck.py gives it config.luau and gets the lines that start with @@ back, in pieces.
 local cfg = require("./config")
 local V3, up = Vector3.new, Vector3.yAxis
-local say, lines = print, {} -- the engine cuts off long output, so everything is kept here and sent in pages at the end
+local lines = {} -- the answer; the engine cuts off what is printed, so it is handed over at the end
 local function print(line) table.insert(lines, line) end
+local function answer() -- the engine hands over a limited piece at a time
+	local pages, size = { {} }, 0
+	for _, l in lines do
+		if size + #l > 50000 then table.insert(pages, {}) size = 0 end
+		size += #l + 1 table.insert(pages[#pages], l)
+	end
+	return pages
+end
 local HOUSE, SMALL, TOUCH = 60, 16, 0.1 -- wider than HOUSE is a map, not an object; a model up to SMALL is one thing; a gap below TOUCH is contact
 
 local errors, born, person = require("./boot")(cfg.wait)
@@ -21,6 +29,35 @@ for _, d in workspace:GetDescendants() do
 		d.Anchored, d.CanCollide, d.CanQuery = true, seen, seen
 		if seen then table.insert(parts, d) end
 	end
+end
+local order = {} for i, p in parts do order[p] = i end -- the same number for the same part in every run
+if cfg.moves then -- a rehearsal: is a repair any good? Only this run of the map is changed
+	for _, m in game:GetService("HttpService"):JSONDecode(cfg.moves) do
+		if m.thing then -- the builder asks: what if?
+			local best, far, all = nil, math.huge, 0
+			for _, d in workspace:GetDescendants() do if d.Name == m.thing or d:GetFullName() == m.thing then
+				local L, mid = {}, V3() for i, p in parts do if p == d or p:IsDescendantOf(d) then table.insert(L, i) mid += p.Position end end
+				if #L == 0 then continue end
+				all += 1
+				local off = if m.at then (mid / #L - V3(table.unpack(m.at))).Magnitude else 0
+				if off < far then best, far = { L, mid / #L }, off end
+			end end
+			if not best then error(`there is no {m.thing} on the map`) end
+			if all > 1 and not m.at then error(`there are {all} times {m.thing} on the map: say which one with "at"`) end
+			m.parts = best[1]
+			if not m.take then m.by = { (CFrame.new(best[2] + V3(table.unpack(m.move or { 0, 0, 0 }))) * CFrame.Angles(0, math.rad(m.turn or 0), 0) * CFrame.new(-best[2])):GetComponents() } end
+		end
+		local to = {}
+		for _, i in m.parts or {} do if m.by then to[parts[i]] = CFrame.new(table.unpack(m.by)) * parts[i].CFrame else parts[i].Parent = nil end end
+		for p, c in to do p.CFrame = c end
+		if m.add then
+			local p = Instance.new("Part")
+			p.Name, p.Size, p.Anchored = m.add.name, V3(table.unpack(m.add.size)), true
+			p.CFrame = CFrame.new(table.unpack(m.add.at)) * CFrame.Angles(0, math.rad(m.add.turn or 0), 0)
+			p.Parent = workspace table.insert(parts, p) order[p] = #parts solidBefore[p] = true
+		end
+	end
+	local L = {} for _, p in parts do if p.Parent then table.insert(L, p) end end parts = L
 end
 local terrain = workspace.Terrain
 local hasTerrain = terrain:CountCells() > 0
@@ -114,6 +151,9 @@ for _, p in parts do
 		end
 	end
 end
+local nearTo, touching = {}, {} -- the neighbours again, in the order of the parts: the engine hands tables out in another order every time
+for _, p in parts do nearTo[p], touching[p] = {}, {} end
+for _, p in parts do for q in near[p] do table.insert(nearTo[q], p) end for q in touch[p] do table.insert(touching[q], p) end end
 local onlyTerrain = RaycastParams.new() onlyTerrain.FilterType, onlyTerrain.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { terrain }
 onlyTerrain.IgnoreWater = true
 local withWater = RaycastParams.new() withWater.FilterType, withWater.FilterDescendantsInstances = Enum.RaycastFilterType.Include, { terrain }
@@ -168,7 +208,7 @@ local function walk(c, family)
 		local lists = {}
 		for _, p in body do -- Wall_Trim that touches Wall belongs to it
 			local own = p
-			for q in near[p] do if q.Parent == c and #q.Name < #own.Name and string.match(p.Name, "^(.+)[_%s%-]%a+$") == q.Name then own = q end end
+			for _, q in nearTo[p] do if q.Parent == c and #q.Name < #own.Name and string.match(p.Name, "^(.+)[_%s%-]%a+$") == q.Name then own = q end end
 			lists[own] = lists[own] or {} table.insert(lists[own], p)
 		end
 		for own, list in lists do thing(own.Name, own, list, family) end
@@ -180,7 +220,7 @@ local function walk(c, family)
 			done[p] = true
 			while list[i] do
 				local a = list[i]
-				for b in touch[a] do
+				for _, b in touching[a] do
 					if not done[b] and b.Parent == c and long(b) <= 12 and not (a.Name == b.Name and a.Size == b.Size)
 						and (generic(a.Name) and generic(b.Name) or word(a.Name) == word(b.Name) and not generic(a.Name)) then
 						done[b] = true table.insert(list, b)
@@ -196,7 +236,7 @@ local function walk(c, family)
 end
 walk(workspace, nil)
 local sorted = {} for _, t in things do sorted[t] = string.format("%s %.2f %.2f %.2f %.2f", t.name, t.mid.X, t.mid.Y, t.mid.Z, t.size.Magnitude) end
-table.sort(things, function(a, b) return sorted[a] < sorted[b] end) -- the same order every time, so the same numbers
+table.sort(things, function(a, b) return if sorted[a] ~= sorted[b] then sorted[a] < sorted[b] else order[a.parts[1]] < order[b.parts[1]] end) -- the same order every time, so the same numbers
 for i, t in things do t.id = i end
 local kin = {} -- things of one kind: the same name, or for unnamed parts the same make
 for _, t in things do
@@ -223,10 +263,13 @@ for _, L in last do for _, t in L do
 end end
 
 ----- findings
-local found = {}
+local found, behind = {}, {} -- behind: what a repair has to move
 local function where(v) return { math.round(v.X * 10) / 10, math.round(v.Y * 10) / 10, math.round(v.Z * 10) / 10 } end
 local function report(what, sure, t, text, more)
 	local f = more or {}
+	behind[f] = { t = t, part = f.part, other = f.other, out = f.way, shift = f.shift, comp = f.comp, goal = f.goal }
+	f.other, f.way, f.shift, f.comp, f.goal = nil, nil, nil, nil, nil
+	f.key = `{what}{if f.rule then table.concat(f.rule) else ""} {order[behind[f].part or t.main or t.parts[1]]} {if behind[f].other then order[behind[f].other.main] else 0}`
 	f.kind, f.sure, f.name, f.path, f.at, f.size, f.text, f.id = what, sure, t.name, t.inst:GetFullName(), where(t.mid), where(t.size), text, t.id
 	if f.part then -- it is about one part of the thing
 		if #t.parts > 1 then f.name, f.path = `{f.part.Name} of {t.name}`, f.part:GetFullName() end
@@ -244,7 +287,7 @@ local function spread(from)
 	local list, i = { from }, 1
 	reached[from] = list
 	while list[i] do
-		for q in touch[list[i]] do if not reached[q] then reached[q] = list table.insert(list, q) end end
+		for _, q in touching[list[i]] do if not reached[q] then reached[q] = list table.insert(list, q) end end
 		i += 1
 	end
 	return list
@@ -291,7 +334,7 @@ local function clearance(t) -- how far t could drop before its lowest side lands
 end
 local function sides(t) -- does it touch other things: on two opposite sides, or anywhere above its foot?
 	local at, high, piled = {}, false, false
-	for _, p in t.parts do for q in touch[p] do
+	for _, p in t.parts do for _, q in touching[p] do
 		if thingOf[q] ~= t then
 			if base(thingOf[q].name) == base(t.name) then piled = true end
 			local lo, hi = box(q)
@@ -339,7 +382,7 @@ for _, f in floating do
 	if f.n > 1 then text ..= `; {f.n - 1} more things rest on it` end
 	if habit then
 		if not habits[t.kin] then habits[t.kin] = true report("FLOATING", false, t, `{same} of the {#t.kin} things of this kind hang in the air, so probably on purpose`) end
-	else report("FLOATING", not habit and (not gap or gap < math.max(6, t.size.Y * 1.5)) and t.size.X < 20, t, text, { drop = if rise then -rise elseif gap and gap > 0.05 and gap < 25 then gap else nil, part = if f.whole then nil else loose(f.comp) }) end
+	else report("FLOATING", not habit and (not gap or gap < math.max(6, t.size.Y * 1.5)) and t.size.X < 20, t, text, { drop = if rise then -rise elseif gap and gap > 0.05 and gap < 25 then gap else nil, part = if f.whole then nil else loose(f.comp), comp = f.comp }) end
 end
 
 ----- how things stand, compared with others of their kind
@@ -368,7 +411,8 @@ end
 for _, t in things do
 	t.off, t.rough = floorUnder(t)
 	t.lean = lean(t)
-	local gap, _, rests, over, lo, hi = clearance(t)
+	local gap, on, rests, over, lo, hi = clearance(t)
+	t.on = if rests > 0 then thingOf[on] else nil
 	local sum, vol = V3(), 0
 	for _, p in t.parts do local v = p.Size.X * p.Size.Y * p.Size.Z sum += p.Position * v vol += v end
 	t.mass, t.over, t.rests = sum / vol, over, rests
@@ -409,7 +453,7 @@ for _, t in things do
 	local hung, overs = 0, others(t, "over")
 	for _, k in like do if not k.stands and k.gap and k.gap > 3 then hung += 1 end end
 	if kinN >= 2 and hung > kinN * 0.7 and t.rests > 0.5 and #t.parts < 12 then
-		report("FALLEN", kinN >= 3, t, `it stands on the floor, the other {kinN} of its kind hang above it`)
+		report("FALLEN", kinN >= 3, t, `it stands on the floor, the other {kinN} of its kind hang above it`, { drop = (t.gap or 0) - median(others(t, "gap")) })
 	elseif t.tips and long(t.main) < HOUSE and not t.floats then
 		report("OVERHANG", #overs == 0 or median(overs) < 0.1, t, `it would tip over: most of it hangs over an edge, only {math.round(t.rests * 100)}% of its foot rests on something`)
 	elseif t.over > 0.3 and t.rests > 0 and t.size.Y > 1 and not t.held and not t.piled and #overs >= 2 and median(overs) < 0.1 then
@@ -467,7 +511,7 @@ for _, t in things do
 			local s, foot, held = p.Size, box(p).Y, false
 			local lo, hi, n = V3(1, 1, 1) * 1e9, V3(1, 1, 1) * -1e9, 0
 			local below_ = 0
-			for q in touch[p] do below_ += 1 if box(q).Y > foot - 0.05 or select(2, box(q)).Y > foot + 0.2 then held = true end end
+			for _, q in touching[p] do below_ += 1 if box(q).Y > foot - 0.05 or select(2, box(q)).Y > foot + 0.2 then held = true end end
 			if not held and shape[p] == "Block" and s.Magnitude > 1.2 and s.Magnitude < 8 and math.min(s.X, s.Y, s.Z) > 0.5 and p.CFrame.UpVector.Y > 0.99 then
 				local c = p.CFrame
 				for x = -5, 5 do for z = -5, 5 do
@@ -516,9 +560,18 @@ for _, t in things do
 end
 
 ----- one thing inside another
+local function evidence(b) return b.pair and { a = b.pair[1]:GetFullName(), b = b.pair[2]:GetFullName(), exact = b.pair[3], deep = math.round(b.deep * 100) / 100 } or nil end -- for report.json: which two parts, and whether the depth is exact or the box around an odd shape
 local function isDoor(t) local n = string.lower(t.name) return string.find(n, "door") or string.find(n, "gate") or string.find(n, "portal") end
-local function overlap(a, b) -- how deep two boxes are in each other, and the shortest way out
-	local best, way = 1e9, nil
+local HAIR = 1e-3 -- what was built 0.4 deep is not more than 0.4 deep, whatever its last digit says
+local Geometry, rows = require("./geometry"), {}
+local function row(p) if rows[p] == nil then rows[p] = Geometry.snapshot(p) or false end return rows[p] end
+local function overlap(a, b, least) -- how deep two boxes are in each other, the shortest way out, and whether that is exact; nil when it is not more than least
+	if shape[a] == "Block" and shape[b] == "Block" then
+		local said, deep, _, x, y, z = Geometry.test(row(a), row(b), least)
+		if said == "reject" then return nil end
+		if said == "full" then return deep, V3(x, y, z), true end
+	end
+	local best, way = 1e9, nil -- the boxes round two other shapes, by their six sides: never too small
 	local d = a.Position - b.Position
 	local ha, hb = a.Size / 2, b.Size / 2
 	local A, B = { a.CFrame.RightVector, a.CFrame.UpVector, a.CFrame.LookVector }, { b.CFrame.RightVector, b.CFrame.UpVector, b.CFrame.LookVector }
@@ -528,19 +581,20 @@ local function overlap(a, b) -- how deep two boxes are in each other, and the sh
 		local o = reach - math.abs(d:Dot(x))
 		if o < best then best, way = o, if d:Dot(x) < 0 then -x else x end
 	end end
-	return best, way
+	if best <= least then return nil end
+	return best, way, false
 end
 local function wet(o) local n = string.lower(o.name) for _, w in { "water", "lake", "river", "pond", "ocean", "pool", "sea" } do if string.match(n, `%f[%a]{w}%f[%A]`) or string.match(n, w .. "$") or string.match(o.name, `^{string.upper(string.sub(w, 1, 1))}{string.sub(w, 2)}%u`) then return true end end return false end
 for _, t in things do
 	local hosts = {}
-	for _, p in t.parts do for q in near[p] do
+	for _, p in t.parts do for _, q in nearTo[p] do
 		local o = thingOf[q]
 		if o ~= t and not wet(o) and (o.vol > t.vol or o.vol == t.vol and o.id > t.id) then
-			local deep, way = overlap(p, q)
-			if deep > 0.15 then
+			local deep, way, exact = overlap(p, q, 0.15 + HAIR)
+			if deep then
 				local h = hosts[o] or { deep = 0, parts = {}, n = 0 }
-				hosts[o] = h h.parts[q] = true
-				if deep > h.deep then h.deep, h.way = deep, way end
+				hosts[o] = h if not table.find(h.parts, q) then table.insert(h.parts, q) end
+				if deep > h.deep then h.deep, h.way, h.pair = deep, way, { p, q, exact } end
 			end
 		end
 	end end
@@ -549,18 +603,18 @@ for _, t in things do
 	for o, h in hosts do
 		for _, p in t.parts do
 			local F, n = fill(p), 0
-			for _, at in F do for q in h.parts do if within(q, at) then n += 1 break end end end
+			for _, at in F do for _, q in h.parts do if within(q, at) then n += 1 break end end end
 			if #F > 0 then h.n += n / #F * p.Size.X * p.Size.Y * p.Size.Z end
 		end
 		h.share, h.o = h.n / total, o
-		if h.share > 0.004 and (not best or h.share > best.share) then best = h end
+		if h.share > 0.004 and (not best or h.share > best.share or h.share == best.share and (h.deep > best.deep or h.deep == best.deep and o.id < best.o.id)) then best = h end
 	end
 	t.clash, t.inside = best, if best then best.share else 0
 end
 for _, t in things do
 	local b = t.clash
 	local layer = t.size.Y < 3 and math.min(t.size.X, t.size.Z) > 8 or t.size.Magnitude > HOUSE * 1.5 -- ground runs on under what stands on it
-	if b and (b.share > 0.03 or b.deep > 0.5 and #t.kin >= 4) and not layer and not t.double and not b.o.double then
+	if b and (b.share > 0.03 or b.deep > 0.5 + HAIR and #t.kin >= 4) and not layer and not t.double and not b.o.double then
 		local L = others(t, "inside")
 		local usual = if #L >= 2 then median(L) else nil
 		local kinOf = t.family and t.family == b.o.family
@@ -568,7 +622,7 @@ for _, t in things do
 		if flat and #t.parts <= 3 and b.share > 0.1 and not usual then -- a flat thing may sink into a wall face on, not edge on
 			local function face(p) local s = p.Size return if s.X <= s.Y and s.X <= s.Z then p.CFrame.RightVector elseif s.Y <= s.Z then p.CFrame.UpVector else p.CFrame.LookVector end
 			local wall = nil
-			for q in b.parts do if long(q) > 6 and math.min(q.Size.X, q.Size.Y, q.Size.Z) < 3 then wall = q end end
+			for _, q in b.parts do if long(q) > 6 and math.min(q.Size.X, q.Size.Y, q.Size.Z) < 3 then wall = q end end
 			if wall and math.abs(face(t.main).Y) < 0.1 and math.abs(face(wall).Y) < 0.1 and math.abs(face(t.main):Dot(face(wall))) < 0.2 then flat = false b.share = math.max(b.share, 0.26) end
 		end
 		local odd = usual and b.share > usual + 0.12
@@ -576,18 +630,18 @@ for _, t in things do
 		local fits = kinOf and (isDoor(t) or string.find(string.lower(t.name), "window") or string.find(string.lower(t.name), "frame")) -- built into its wall
 		local text = `{math.round(b.share * 100)}% of it is inside {b.o.name}, {n1(b.deep)} studs deep`
 		if fits or usual and not odd then -- all of its kind are like this: built so
-		elseif b.share > 0.97 and not kinOf then report("HIDDEN", not rough, t, `completely inside {b.o.name}: nobody can see it`, { into = b.o.name })
-		elseif b.share > 0.97 then report("HIDDEN", false, t, `completely inside {b.o.name}`, { into = b.o.name })
-		elseif not kinOf and not flat and (b.share > 0.25 or odd) and b.deep > 0.4 then
-			report("CLASH", not rough, t, text .. (if usual then `; others of its kind {math.round(usual * 100)}%` else ""), { into = b.o.name, out = where(b.way * b.deep) })
-		elseif b.share > 0.25 or odd or usual and #L >= 3 and usual < 0.01 and b.deep > 0.3 then report("CLASH", false, t, text, { into = b.o.name, out = where(b.way * b.deep) }) end
+		elseif b.share > 0.97 and not kinOf then report("HIDDEN", not rough, t, `completely inside {b.o.name}: nobody can see it`, { into = b.o.name, measured = evidence(b), other = b.o })
+		elseif b.share > 0.97 then report("HIDDEN", false, t, `completely inside {b.o.name}`, { into = b.o.name, measured = evidence(b), other = b.o })
+		elseif not kinOf and not flat and (b.share > 0.25 or odd) and b.deep > 0.4 + HAIR then
+			report("CLASH", not rough, t, text .. (if usual then `; others of its kind {math.round(usual * 100)}%` else ""), { into = b.o.name, measured = evidence(b), out = where(b.way * b.deep), way = b.way * b.deep, other = b.o })
+		elseif b.share > 0.25 or odd or usual and #L >= 3 and usual < 0.01 and b.deep > 0.3 + HAIR then report("CLASH", false, t, text, { into = b.o.name, measured = evidence(b), out = where(b.way * b.deep), way = b.way * b.deep, other = b.o }) end
 	end
 end
 
 ----- a thin wall or panel that goes right through a thing
 local function through(t)
 	if math.max(t.size.X, t.size.Y, t.size.Z) > SMALL or #t.parts < 2 then return nil end
-	for _, p in t.parts do for q in near[p] do
+	for _, p in t.parts do for _, q in nearTo[p] do
 		local o = thingOf[q]
 		if o ~= t and shape[q] == "Block" and o.family ~= t.inst then
 			local s = q.Size
@@ -599,7 +653,7 @@ local function through(t)
 				if lo < -thin / 2 - 0.35 and hi > thin / 2 + 0.35 then
 					local inside, F = 0, fill(p)
 					for _, at in F do if within(q, at) then inside += 1 end end
-					if inside / math.max(1, #F) > 0.04 or thin < 0.5 and overlap(p, q) > thin * 0.9 and within(q, q.CFrame * (q.CFrame:PointToObjectSpace(p.Position) * (V3(1, 1, 1) - axis))) then return o end
+					if inside / math.max(1, #F) > 0.04 or thin < 0.5 and overlap(p, q, thin * 0.9 + HAIR) and within(q, q.CFrame * (q.CFrame:PointToObjectSpace(p.Position) * (V3(1, 1, 1) - axis))) then return o end
 				end
 			end
 		end
@@ -608,7 +662,7 @@ local function through(t)
 end
 local function speared(t) -- a post or pole runs through it and comes out on both sides
 	if t.size.Magnitude < 4 or math.max(t.size.X, t.size.Y, t.size.Z) > SMALL * 1.5 or #t.parts < 2 then return nil end
-	for _, p in t.parts do for q in near[p] do
+	for _, p in t.parts do for _, q in nearTo[p] do
 		local o, s = thingOf[q], q.Size
 		local L = long(q)
 		if o ~= t and o.family ~= t.inst and s.X + s.Y + s.Z - L < 4 and L > 4 and (shape[q] == "Block" or shape[q] == "Cylinder") then
@@ -628,7 +682,7 @@ for _, t in things do
 	if t.through and not t.told and not isDoor(t) and t.stands then
 		local L, same = peers(t), 0
 		for _, k in L do if k.through then same += 1 end end
-		if same * 2 <= #L then report("CLASH", #L >= 3 and same == 0, t, `{t.through.name} goes right through it`, { into = t.through.name }) end
+		if same * 2 <= #L then report("CLASH", #L >= 3 and same == 0, t, `{t.through.name} goes right through it`, { into = t.through.name, other = t.through }) end
 	end
 end
 
@@ -726,16 +780,15 @@ end
 
 ----- faces that flicker, pictures turned to the wall, parts that fall
 local AX = { Vector3.xAxis, Vector3.yAxis, Vector3.zAxis }
-local flicker, order = {}, {}
-for i, p in parts do order[p] = i end
+local flicker = {}
 local function covered(at, a, b)
-	for q in near[a] do if q ~= b and within(q, at) then return true end end
-	for q in near[b] do if q ~= a and within(q, at) then return true end end
+	for _, q in nearTo[a] do if q ~= b and within(q, at) then return true end end
+	for _, q in nearTo[b] do if q ~= a and within(q, at) then return true end end
 	return false
 end
 for _, a in parts do
 	if shape[a] == "Block" then
-		for b in near[a] do
+		for _, b in nearTo[a] do
 			if shape[b] == "Block" and (a.Size.Magnitude < b.Size.Magnitude or a.Size.Magnitude == b.Size.Magnitude and order[a] < order[b]) and (a.Color ~= b.Color or a.Material ~= b.Material) and a.Transparency < 0.5 and b.Transparency < 0.5 then
 				local ca, cb, ha, hb = a.CFrame, b.CFrame, a.Size / 2, b.Size / 2
 				for i = 1, 3 do for s = -1, 1, 2 do
@@ -753,7 +806,7 @@ for _, a in parts do
 								if within(b, at) then hits += 1 if not open and not covered(at + n * 0.1, a, b) then open = at end end
 							end end
 							local size = hits / 64 * hu * hv * 4
-							if open and size > 1.5 then table.insert(flicker, { a, b, size, open }) end
+							if open and size > 1.5 then table.insert(flicker, { a, b, size, open, n }) end
 						end
 					end
 				end end
@@ -762,7 +815,7 @@ for _, a in parts do
 	end
 end
 local toldPair = {}
-table.sort(flicker, function(x, y) return x[3] > y[3] end)
+table.sort(flicker, function(x, y) return if x[3] ~= y[3] then x[3] > y[3] elseif x[1] ~= y[1] then order[x[1]] < order[y[1]] else order[x[2]] < order[y[2]] end)
 for _, f in flicker do
 	local a, b = f[1], f[2]
 	local key = base(a.Name) .. "|" .. base(b.Name)
@@ -773,7 +826,9 @@ for _, f in flicker do
 		local t = thingOf[if a.Size.Magnitude < b.Size.Magnitude then a else b]
 		report("FLICKER", true, t, `{a.Name} and {b.Name} have a side in exactly the same place ({n1(f[3])} square studs): the two colours will flicker`)
 		k.f = found[#found] k.f.at = where(f[4])
+		k.back = behind[k.f] k.back.who, k.back.comp, k.back.shift = a.Name, {}, f[5] * 0.1
 	end
+	if k.back.shift and k.back.shift:Dot(f[5]) > 0.09 then table.insert(k.back.comp, a) else k.back.comp, k.back.shift = nil, nil end -- one move only helps when all of them face the same way
 end
 for _, k in toldPair do if k.n > 1 then k.f.text ..= `; {k.n - 1} more places like this` end end
 for _, d in workspace:GetDescendants() do
@@ -789,14 +844,14 @@ for _, d in workspace:GetDescendants() do
 			local at = p.CFrame * ((n * 0.5 + side * 0.35) * p.Size)
 			local hit = workspace:Raycast(at, w * 0.5, rp)
 			local by = hit and hit.Instance
-			for q in near[p] do if within(q, at + w * 0.05) then by = q end end
+			for _, q in nearTo[p] do if within(q, at + w * 0.05) then by = q end end
 			if by then shut += 1 wall = by end
 		end end
 		if shut >= 6 and thingOf[p] then report("UNREADABLE", true, thingOf[p], `its {if d:IsA("SurfaceGui") then "text" else "picture"} ({d.Name}, {face.Name} side) is pressed against {wall.Name}`) end
 	end
 end
 for _, f in fell do
-	table.insert(found, { kind = "FALLS", sure = true, name = f[1].Name, path = f[1]:GetFullName(), at = where(f[2]), size = where(f[1].Size), text = "not anchored: it falls as soon as the game starts" })
+	table.insert(found, { kind = "FALLS", sure = true, name = f[1].Name, path = f[1]:GetFullName(), at = where(f[2]), size = where(f[1].Size), text = "not anchored: it falls as soon as the game starts", key = `FALLS {order[f[1]] or 0} 0`, id = thingOf[f[1]] and thingOf[f[1]].id })
 end
 
 ----- walk the map as a player does, with and without the small things: what opens up only without them is blocked
@@ -820,6 +875,7 @@ local mapLo, mapHi = V3(1, 1, 1) * 1e9, V3(1, 1, 1) * -1e9
 for _, t in things do if t.size.Magnitude < 300 then mapLo, mapHi = mapLo:Min(t.lo), mapHi:Max(t.hi) end end
 local LIMIT = 40000
 CELL = math.max(1.5, math.sqrt((mapHi.X - mapLo.X + 24) * (mapHi.Z - mapLo.Z + 24) / LIMIT)) -- big maps get bigger steps
+local WAYS = { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } }
 local function squeeze(t, group) -- the steps above are coarse: look again closely whether a player fits past t
 	local fine, lo, hi, op, rp = 0.5, t.lo - V3(6, 0, 6), t.hi + V3(6, 0, 6), OverlapParams.new(), RaycastParams.new()
 	op.FilterDescendantsInstances, rp.FilterDescendantsInstances = doors, doors
@@ -832,7 +888,7 @@ local function squeeze(t, group) -- the steps above are coarse: look again close
 	local i = 1
 	while list[i] and i < 6000 do
 		local c = list[i]
-		for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+		for _, d in WAYS do
 			local x, z = c[1] + d[1], c[2] + d[2]
 			local at = V3(x * fine, c[3] + 2.3, z * fine)
 			if not been[`{x},{z}`] and at.X > lo.X and at.X < hi.X and at.Z > lo.Z and at.Z < hi.Z then
@@ -849,50 +905,92 @@ local function squeeze(t, group) -- the steps above are coarse: look again close
 	end
 	return nil
 end
-local cells, way, first = {}, {}, {} -- cells: floors a player can walk to; way: the prop that stands on a floor
-local function roam(skip, limit, known)
+local function nearby(skip) -- the engine compares every hit with the whole list of what to skip; this gives the part of the list that lies near a place
+	if #skip <= 32 then return function() return skip end end
+	local bins, NONE = {}, {}
+	local function add(p)
+		local lo, hi = box(p)
+		for i = (lo.X - 1) // 16, (hi.X + 1) // 16 do
+			bins[i] = bins[i] or {}
+			for j = (lo.Z - 1) // 16, (hi.Z + 1) // 16 do bins[i][j] = bins[i][j] or {} table.insert(bins[i][j], p) end
+		end
+	end
+	for _, p in skip do add(p) for _, d in p:GetDescendants() do if d:IsA("BasePart") then add(d) end end end
+	return function(x, z) local b = bins[x // 16] return b and b[z // 16] or NONE end
+end
+local function ground(skip) -- what a player meets who steps to (x, z), when these parts are not there. The map stands still, so each question is asked once
 	local rp, op = RaycastParams.new(), OverlapParams.new()
-	rp.FilterDescendantsInstances, op.FilterDescendantsInstances = skip, skip
 	rp.RespectCanCollide, op.RespectCanCollide, rp.IgnoreWater = true, true, true
+	local skipAt, now, asked = nearby(skip), nil, {}
+	local function skipHere(x, z)
+		local L = skipAt(x * CELL, z * CELL)
+		if L ~= now then now = L rp.FilterDescendantsInstances, op.FilterDescendantsInstances = L, L end
+	end
+	local function floor(x, z, from, drop) -- false where there is none to stand on
+		local column, k = x * 65536 + z, drop * 1e6 + from
+		asked[column] = asked[column] or {}
+		if asked[column][k] == nil then
+			skipHere(x, z)
+			local hit = workspace:Raycast(V3(x * CELL, from, z * CELL), -up * drop, rp)
+			asked[column][k] = if hit and hit.Normal.Y >= 0.6 then { at = hit.Position } else false
+		end
+		return asked[column][k]
+	end
+	local function blocker(x, z, f) -- the part that leaves no room to stand on this floor
+		if f.by == nil then
+			skipHere(x, z)
+			f.by = false
+			for _, q in workspace:GetPartBoundsInBox(CFrame.new(f.at + up * 3.1), V3(1.6, 3, 1.6), op) do
+				if shape[q] ~= "Other" and shape[q] ~= "Wedge" and shape[q] ~= "Ball" or within(q, f.at + up * 2) or within(q, f.at + up * 4) then f.by = q break end
+			end
+		end
+		return f.by
+	end
+	return floor, blocker
+end
+local cells, way, first = {}, {}, {} -- cells: floors a player can walk to; way: the prop that stands on a floor
+local function roam(floor, blocker, limit, known)
 	local list, been = {}, {}
 	local function try(x, z, from, drop)
 		if x * CELL < mapLo.X - 12 or x * CELL > mapHi.X + 12 or z * CELL < mapLo.Z - 12 or z * CELL > mapHi.Z + 12 then return end
 		local column = x * 65536 + z
 		for _, y in been[column] or {} do if y <= from and y > from - 4.6 then return end end
-		local hit = workspace:Raycast(V3(x * CELL, from, z * CELL), -up * drop, rp)
-		if not hit or hit.Normal.Y < 0.6 then return end
-		been[column] = been[column] or {} table.insert(been[column], hit.Position.Y)
-		local level = math.floor(hit.Position.Y / 3 + 0.5)
+		local f = floor(x, z, from, drop)
+		if not f then return end
+		local y = f.at.Y
+		been[column] = been[column] or {} table.insert(been[column], y)
+		local level = math.floor(y / 3 + 0.5)
 		if known then -- only what could not be reached before
-			for dy = -1, 1 do local k = cells[`{x},{z},{level + dy}`] if k and math.abs(k.Y - hit.Position.Y) < 2.6 then return end end
+			for dy = -1, 1 do local k = cells[`{x},{z},{level + dy}`] if k and math.abs(k.Y - y) < 2.6 then return end end
 		end
-		for _, q in workspace:GetPartBoundsInBox(CFrame.new(hit.Position + up * 3.1), V3(1.6, 3, 1.6), op) do
-			if shape[q] ~= "Other" and shape[q] ~= "Wedge" and shape[q] ~= "Ball" or within(q, hit.Position + up * 2) or within(q, hit.Position + up * 4) then
-				if owner[q] then table.insert(first, { x, z, hit.Position.Y, owner[q] }) way[column] = owner[q] end
-				return
-			end
+		local q = blocker(x, z, f)
+		if q then
+			if owner[q] then table.insert(first, { x, z, y, owner[q] }) way[column] = owner[q] end
+			return
 		end
-		if not known then cells[`{x},{z},{level}`] = hit.Position end
-		table.insert(list, { x, z, hit.Position.Y })
+		if not known then cells[`{x},{z},{level}`] = f.at end
+		table.insert(list, { x, z, y })
 	end
 	if known then for _, f in table.clone(first) do try(f[1], f[2], f[3] + 1, 4) end
 	else for _, s in starts do try(math.round(s.X / CELL), math.round(s.Z / CELL), s.Y + 3, 120) end end
 	local i = 1
 	while list[i] and i < limit do
 		local c = list[i]
-		for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do try(c[1] + d[1], c[2] + d[2], c[3] + 2.3, 12) end
+		for _, d in WAYS do try(c[1] + d[1], c[2] + d[2], c[3] + 2.3, 12) end
 		i += 1
 	end
 	return list
 end
 local blocks, narrow = {}, {}
+local without = table.clone(doors) table.move(props, 1, #props, #without + 1, without)
+local floor, blocker = ground(doors)
+local bareFloor, bareBlocker = ground(without)
 for _ = 1, 4 do -- again when a narrow gap was found, from behind it
 	local more = false
 	cells, way, first, blocks = {}, {}, {}, {}
-	local walked = roam(doors, LIMIT)
+	local walked = roam(floor, blocker, LIMIT)
 	stand = cells
-	local without = table.clone(doors) table.move(props, 1, #props, #without + 1, without)
-	local free = if #walked < LIMIT then roam(without, 15000, true) else {}
+	local free = if #walked < LIMIT then roam(bareFloor, bareBlocker, 15000, true) else {}
 	local byXZ, done = {}, {}
 	for _, c in free do local k = c[1] * 65536 + c[2] byXZ[k] = byXZ[k] or {} table.insert(byXZ[k], c) end
 	for _, c in free do
@@ -904,7 +1002,7 @@ for _ = 1, 4 do -- again when a narrow gap was found, from behind it
 				local who = nil
 				for _, q in workspace:GetPartBoundsInBox(CFrame.new(V3(g[1] * CELL, g[3] + 2.6, g[2] * CELL)), V3(1.6, 4.6, 1.6)) do if owner[q] then who = owner[q] end end
 				if who then by[who] = (by[who] or 0) + (if way[g[1] * 65536 + g[2]] == who then 1 else 0.1) else room += 1 end
-				for _, d in { { 1, 0 }, { -1, 0 }, { 0, 1 }, { 0, -1 } } do
+				for _, d in WAYS do
 					for _, n in byXZ[(g[1] + d[1]) * 65536 + g[2] + d[2]] or {} do
 						if not done[n] and math.abs(n[3] - g[3]) < 2.4 then done[n] = true table.insert(group, n) end
 					end
@@ -912,7 +1010,7 @@ for _ = 1, 4 do -- again when a narrow gap was found, from behind it
 				i += 1
 			end
 			local worst = nil
-			for t, n in by do if not worst or n > by[worst] then worst = t end end
+			for t, n in by do if not worst or n > by[worst] or n == by[worst] and t.id < worst.id then worst = t end end
 			local m2 = room * CELL * CELL
 			if worst and m2 > 24 then
 				local gap = squeeze(worst, group)
@@ -951,7 +1049,7 @@ for _, t in things do -- something right in front of a door
 end
 
 ----- how things stand to each other
-if not cfg.plain then require("./relations")(things, thingOf, near, box, shape, stand, report, function(p) return p.Size.Y > 5 and long(p) > 5 and thingOf[p] and math.max(thingOf[p].size.X, thingOf[p].size.Z) > 5 end) end
+if not cfg.plain then require("./relations")(things, thingOf, nearTo, box, shape, stand, report, function(p) return p.Size.Y > 5 and long(p) > 5 and thingOf[p] and math.max(thingOf[p].size.X, thingOf[p].size.Z) > 5 end) end
 
 ----- does it stand as the builder said it would, before it was built?
 if cfg.plan then
@@ -961,43 +1059,74 @@ if cfg.plan then
 	found = table.move(found, 1, n, #first + 1, first)
 end
 
+if cfg.moves then -- a rehearsal only has to say what is wrong now
+	for _, f in found do print("@@B " .. game:GetService("HttpService"):JSONEncode({ key = f.key, kind = f.kind, name = f.name, text = f.text, at = f.at })) end
+	return answer()
+end
+
 ----- where to look from: as few views as show everything well, from places a player can stand
 local FOV, WIDE = 60, 1.02 -- up and down in degrees; half the width of the picture, as a tangent
 local HIGH = math.tan(math.rad(FOV / 2))
+local function code(key) local h = 7 for k = 1, #key do h = (h * 31 + string.byte(key, k)) % 4294967291 end return h end
 local function hash(t) -- changes when the thing moves, turns or grows
 	local sum = 0
 	for _, p in t.parts do -- in any order, so the parts are added up
-		local h, c = 7, p.CFrame
+		local c = p.CFrame
 		local key = string.format("%s %s %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f %.1f", t.name, p.Name, p.Position.X, p.Position.Y, p.Position.Z, p.Size.X, p.Size.Y, p.Size.Z,
 			c.LookVector.X, c.LookVector.Y, c.LookVector.Z, c.UpVector.X, c.UpVector.Y, c.UpVector.Z)
 		key = string.gsub(key, "%-0%.0", "0.0")
 		for _, d in p:GetDescendants() do if d:IsA("TextLabel") or d:IsA("TextButton") then key ..= d.Text end end
-		for k = 1, #key do h = (h * 31 + string.byte(key, k)) % 4294967291 end
+		local h = code(key)
 		sum = (sum + h) % 4294967291
 	end
 	return string.format("%x", sum)
 end
-local old = nil
-if cfg.old then old = {} for _, h in cfg.old do old[h] = true end end
-local want, hashes = {}, {}
-for _, t in things do
-	t.hash = hash(t)
-	table.insert(hashes, t.hash)
-	if (not old or not old[t.hash]) and t.size.Magnitude > 0.7 and math.max(t.size.X, t.size.Z) < 60 then table.insert(want, t) end
-	local pts = { t.mid }
-	for k = 1, 8 do local L = skin(t.parts[(k * 7) % #t.parts + 1]) table.insert(pts, L[(k * 11) % #L + 1]) end
-	t.pts = pts
+local hashes, present = {}, {}
+for _, t in things do t.hash = hash(t) present[t.hash] = true table.insert(hashes, `{t.hash}:{math.round(t.mid.X)},{math.round(t.mid.Y)},{math.round(t.mid.Z)},{math.ceil(t.size.X / 2)},{math.ceil(t.size.Y / 2)},{math.ceil(t.size.Z / 2)}:{string.format("%x", code(t.inst:GetFullName()))}`) end
+local function choose(old, reach) -- what an AI must see (again): what is new or changed, and what stands near it or near the place it left
+	local pick = {}
+	if not old then for _, t in things do pick[t] = true end return pick end
+	local then_, spots = {}, {}
+	for _, l in old do
+		local h, x, y, z, a, b, c = string.match(l, "^(%x+):(.-),(.-),(.-),(.-),(.-),(%d+)")
+		then_[h] = true
+		if not present[h] then table.insert(spots, { V3(tonumber(x), tonumber(y), tonumber(z)), V3(tonumber(a), tonumber(b), tonumber(c)) }) end
+	end
+	for _, t in things do if not then_[t.hash] then pick[t] = true table.insert(spots, { t.mid, t.size / 2 }) end end
+	for _, s in spots do
+		local L = {}
+		for _, t in things do
+			local d = V3(math.max(0, math.abs(t.mid.X - s[1].X) - t.size.X / 2 - s[2].X), math.max(0, math.abs(t.mid.Y - s[1].Y) - t.size.Y / 2 - s[2].Y), math.max(0, math.abs(t.mid.Z - s[1].Z) - t.size.Z / 2 - s[2].Z)).Magnitude
+			if d <= reach then table.insert(L, { t, d }) end
+		end
+		table.sort(L, function(x, y) return if x[2] ~= y[2] then x[2] < y[2] else x[1].id < y[1].id end)
+		for k = 1, math.min(#L, 30) do pick[L[k][1]] = true end
+	end
+	return pick
 end
-local function clear(eye, t, rp) -- share of the thing that can be seen from here
-	local n = 0
-	for _, at in t.pts do
+local function some(pick) local L = {} for _, t in things do if pick[t] and t.size.Magnitude > 0.7 and math.max(t.size.X, t.size.Z) < 60 then table.insert(L, t) end end return L end
+local about = {} for t in choose(cfg.looked, 8) do table.insert(about, t.id) end table.sort(about) -- what a picture may be about this time
+for i = 1, #about, 5000 do print("@@Q " .. table.concat(about, " ", i, math.min(#about, i + 4999))) end
+local want, toread = some(choose(cfg.looked, 2)), cfg.read and some(choose(cfg.wasread, 8)) or {}
+local shoot = cfg.pictures > 0 and #want > 0 -- without pictures nobody needs a place to look from
+if shoot then
+	for _, t in things do
+		local pts = { t.mid }
+		for k = 1, 8 do local L = skin(t.parts[(k * 7) % #t.parts + 1]) table.insert(pts, L[(k * 11) % #L + 1]) end
+		t.pts = pts
+	end
+end
+local function clear(eye, t, rp, least) -- share of the thing that can be seen from here; 0 as soon as it cannot be the least share asked for
+	local n, need = 0, (least or 0) * #t.pts
+	for i, at in t.pts do
+		if n + #t.pts - i + 1 < need then return 0 end
 		local hit = workspace:Raycast(eye, (at - eye) * 1.02, rp)
 		if not hit or thingOf[hit.Instance] == t or (hit.Position - at).Magnitude < 0.4 then n += 1 end
 	end
 	return n / #t.pts
 end
-local function frame(eye, look, at) -- place in the picture, 0 to 1 across and down
-	local q = CFrame.lookAt(eye, look):PointToObjectSpace(at)
+local function frame(from, at) -- place in the picture, 0 to 1 across and down
+	local q = from:PointToObjectSpace(at)
 	if q.Z > -0.5 then return nil end
 	local x, y = q.X / -q.Z / WIDE, q.Y / -q.Z / HIGH
 	return if math.abs(x) < 0.94 and math.abs(y) < 0.94 then { x = (x + 1) / 2, y = (1 - y) / 2 } else nil
@@ -1005,11 +1134,11 @@ end
 local seeAll = RaycastParams.new() seeAll.FilterDescendantsInstances = { probe }
 for p in solidBefore do if p.Parent and not near[p] then p.CanCollide = false p.CanQuery = false end end
 local eyes, step = {}, 4
-repeat
+if shoot then repeat
 	eyes = {}
 	for key, at in stand do local x, z = string.match(key, "^(%-?%d+),(%-?%d+)") if tonumber(x) % step == 0 and tonumber(z) % step == 0 then table.insert(eyes, at + up * 4.7) end end
 	step += 2
-until #eyes < 700
+until #eyes < 700 end
 table.sort(eyes, function(a, b) return if a.X ~= b.X then a.X < b.X elseif a.Z ~= b.Z then a.Z < b.Z else a.Y < b.Y end)
 local function reach(t) return math.clamp(t.size.Magnitude * 4, 12, 70) end
 local cellsOf = {}
@@ -1021,18 +1150,19 @@ for _, eye in eyes do
 	if not stuck then for dx = -1, 1 do for dz = -1, 1 do for _, t in cellsOf[`{eye.X // 60 + dx},{eye.Z // 60 + dz}`] or {} do
 		local d = (t.mid - eye).Magnitude
 		if d < reach(t) and d > t.size.Magnitude * 0.55 then
-			local c = clear(eye, t, seeAll)
+			local c = clear(eye, t, seeAll, 0.5)
 			if c >= 0.5 then table.insert(sees, { t, c * c * math.min(1, t.size.Magnitude / d / 0.5) }) end
 		end
 	end end end end
 	for _, target in sees do
-		local v = { eye = eye, look = V3(target[1].mid.X, target[1].mid.Y * 0.7 + (eye.Y - 1) * 0.3, target[1].mid.Z), shows = {} }
+		local v = { eye = eye, look = V3(target[1].mid.X, target[1].mid.Y * 0.7 + (eye.Y - 1) * 0.3, target[1].mid.Z), shows = {}, list = {} }
+		local from = CFrame.lookAt(eye, v.look)
 		for _, e in sees do
-			local at = frame(eye, v.look, e[1].mid)
+			local at = frame(from, e[1].mid)
 			if at then
 				local edge = math.max(math.abs(at.x - 0.5), math.abs(at.y - 0.5)) * 2
 				local q = e[2] * (1 - 0.8 * edge ^ 3)
-				if q > 0.12 then v.shows[e[1]] = math.min(q, 0.8) end
+				if q > 0.12 then v.shows[e[1]] = math.min(q, 0.8) table.insert(v.list, e[1]) end
 			end
 		end
 		if next(v.shows) then table.insert(cand, v) end
@@ -1044,8 +1174,10 @@ local best, views = {}, {} -- best: how well each thing is shown so far
 while #views < cfg.pictures do
 	local top, gain = nil, 0.25
 	for _, v in cand do
+		if v.gain and v.gain <= gain then continue end -- what a view adds only gets less with each picture
 		local g = 0
-		for t, q in v.shows do g += math.max(0, q - (best[t] or 0)) * weight[t] end
+		for _, t in v.list do g += math.max(0, v.shows[t] - (best[t] or 0)) * weight[t] end
+		v.gain = g
 		if g > gain then top, gain = v, g end
 	end
 	if not top then break end
@@ -1068,7 +1200,8 @@ for _, t in want do
 	if not best[t] and #views < cfg.pictures then
 		local v = closeup(t)
 		if v then
-			for _, o in want do if o ~= t and (o.mid - v.eye).Magnitude < reach(o) and frame(v.eye, v.look, o.mid) and clear(v.eye, o, seeAll) >= 0.5 then v.shows[o] = 0.5 best[o] = math.max(best[o] or 0, 0.5) end end
+			local from = CFrame.lookAt(v.eye, v.look)
+			for _, o in want do if o ~= t and (o.mid - v.eye).Magnitude < reach(o) and frame(from, o.mid) and clear(v.eye, o, seeAll, 0.5) >= 0.5 then v.shows[o] = 0.5 best[o] = math.max(best[o] or 0, 0.5) end end
 			table.insert(views, v) best[t] = 1
 		end
 	end
@@ -1101,12 +1234,12 @@ if #views > 0 and #views < cfg.pictures + 1 then -- and one from above, north up
 	table.insert(views, 1, top)
 end
 for i, v in views do
-	local shows = {}
+	local shows, from = {}, CFrame.lookAt(v.eye, v.look)
 	for t in v.shows do
-		local at = frame(v.eye, v.look, t.mid)
+		local at = frame(from, t.mid)
 		if at then table.insert(shows, { t.id, math.round(at.x * 100), math.round(at.y * 100) }) listed[t] = true end
 	end
-	table.sort(shows, function(a, b) return a[2] < b[2] end)
+	table.sort(shows, function(a, b) return if a[2] ~= b[2] then a[2] < b[2] else a[1] < b[1] end)
 	print("@@V " .. http:JSONEncode({ n = i, eye = { v.eye.X, v.eye.Y, v.eye.Z }, look = { v.look.X, v.look.Y, v.look.Z }, shows = shows }))
 end
 for _, t in things do if listed[t] then print("@@T " .. http:JSONEncode({ t.id, t.name, where(t.mid), where(t.size), t.inst:GetFullName(), t.hash })) end end
@@ -1144,6 +1277,27 @@ local alike = {}
 for _, f in found do if f.kind == "CLASH" and f.sure then local k = base(f.name) .. ">" .. string.gsub(f.into or "", "[%d_%s].*$", "") alike[k] = alike[k] or {} table.insert(alike[k], f) end end
 for _, L in alike do if #L >= 3 then for _, f in L do f.sure = false f.text ..= `; {#L} of this kind are like that, so perhaps on purpose` end end end
 
+local paths, count, walked = {}, {}, {} -- how many of each thing that is (or was) wrong stand on the map: what was deleted is not repaired
+for _, f in found do f.pair = f.pair or string.find(f.text, "of its kind") ~= nil or nil paths[f.path] = true end
+for _, w in http:JSONDecode(cfg.was or "[]") do paths[w] = true end
+for _, p in parts do
+	local at = p
+	while at and at ~= workspace and not walked[at] do
+		walked[at] = true
+		local w = at:GetFullName() if paths[w] then count[w] = (count[w] or 0) + 1 end
+		at = at.Parent
+	end
+end
+for w, c in count do print("@@K " .. http:JSONEncode({ w, c })) end
+
+local rank, kinds, key = {}, 0, {} -- kind by kind, and in the order of the things
+for _, f in found do
+	if not rank[f.kind] then kinds += 1 rank[f.kind] = kinds end
+	key[f] = string.format("%03d %06d %s %s %s %s", rank[f.kind], f.id or 0, f.name, f.path, table.concat(f.at, " "), f.text)
+end
+table.sort(found, function(a, b) return key[a] < key[b] end)
+local all = {} for i, f in found do all[i] = f.key end print("@@B " .. http:JSONEncode(all)) -- the list below leaves out some
+require("./repair")(found, behind, thingOf, touching, nearTo, order, box, print)
 local told, last, n = {}, {}, 0 -- a fence of 100 posts must not hide the rest
 for _, sure in { true, false } do for _, f in found do
 	if f.sure ~= sure then continue end
@@ -1151,23 +1305,15 @@ for _, sure in { true, false } do for _, f in found do
 	told[k] = (told[k] or 0) + 1
 	if told[k] <= 8 and n < 120 then n += 1 f.same = k last[k] = f end
 end end
+local cut, order = {}, {} -- what is left out of the list is still wrong, so it must not look repaired
+for _, f in found do if not f.same then
+	local k = http:JSONEncode({ f.kind, f.path, f.name, f.rule or false, f.pair or false })
+	if not cut[k] then table.insert(order, k) end
+	cut[k] = (cut[k] or 0) + 1
+end end
+for i, k in order do if i <= 300 then print(`@@C [{k},{cut[k]}]`) elseif i == 301 then print("@@C []") end end
 for k, f in last do if told[k] > 8 then f.text ..= ` (and {told[k] - 8} more of its kind)` end end
 for _, sure in { true, false } do for _, f in found do if f.same and f.sure == sure then f.same = nil print("@@F " .. http:JSONEncode(f)) end end end
-if cfg.read then require("./read")(want, things, thingOf, touch, box, shape, print) end
--- What was found must come from one run of the map, and so must the places to look from. The other lines only depend on the map, so each may come from another run.
-local WHOLE = { S = 1, F = 1, E = 1, N = 1, P = 1, V = 2 }
-local groups, sum = { {}, {} }, 7
-for _, l in lines do
-	local g = WHOLE[string.sub(l, 3, 3)]
-	if g then table.insert(groups[g], l) else table.insert(groups, { l }) end
-end
-for _, t in things do sum += math.round((t.mid.X * 7 + t.mid.Y * 5 + t.mid.Z * 3) * 10) end
-local pages, size = { {} }, 0
-for _, g in groups do
-	local n = 0 for _, l in g do n += #l + 1 end
-	if size > 0 and size + n > cfg.room then table.insert(pages, {}) size = 0 end
-	size += n
-	table.move(g, 1, #g, #pages[#pages] + 1, pages[#pages])
-end
-for _, l in pages[cfg.page] or {} do say(l) end
-say(`@@DONE {#(pages[cfg.page] or {})} {#pages} {sum}`)
+if cfg.read then require("./read")(toread, things, thingOf, touching, box, shape, print) end
+if #things <= 5000 then require("./read")(some(choose(nil)), things, thingOf, touching, box, shape, function(l) if string.sub(l, 1, 4) == "@@L " then print("@@A " .. string.sub(l, 5)) end end) end -- for the memory: all of them
+return answer()

@@ -29,7 +29,7 @@ return function(things, thingOf, near, box, shape, stand, report, wallLike)
 		local key = what .. t.id
 		if told[key] then return end
 		told[key] = true
-		report(what, false, t, text, { part = part })
+		report(what, false, t, text, { part = part, pair = true }) -- pair: it was compared with other things
 	end
 	local function air(a, b, axes) -- studs between two boxes
 		local d = V3(math.max(0, a.lo.X - b.hi.X, b.lo.X - a.hi.X), math.max(0, a.lo.Y - b.hi.Y, b.lo.Y - a.hi.Y), math.max(0, a.lo.Z - b.hi.Z, b.lo.Z - a.hi.Z))
@@ -269,7 +269,7 @@ return function(things, thingOf, near, box, shape, stand, report, wallLike)
 					local floor = down and down.Position.Y
 					if floor and lo.Y - floor > 5 and lo.Y - floor < 14 then
 						local ends = { false, false }
-						for q in near[p] do
+						for _, q in near[p] do
 							local a, b = box(q)
 							if a.Y < floor + 1.5 and b.Y > lo.Y - 0.6 then
 								local m = ((a + b) / 2 - c):Dot(axis)
@@ -443,7 +443,7 @@ return function(things, thingOf, near, box, shape, stand, report, wallLike)
 	for _, t in things do
 		local w = lastWord(t.name)
 		local h = TALL[w] or TALL[string.gsub(w, "s$", "")]
-		local twin = false for _, k in t.kin do if k ~= t and math.abs(k.size.Y / t.size.Y - 1) < 0.1 then twin = true end end
+		local twin = false if h and #t.kin < 4 then for _, k in t.kin do if k ~= t and math.abs(k.size.Y / t.size.Y - 1) < 0.1 then twin = true end end end -- only asked below, for a known kind with few of them
 		if h and not twin and not t.told and (t.size.Y > h[2] * 1.35 or t.size.Y < h[1] * 0.65) and #t.kin < 4 and (#t.parts > 1 or t.size.Y > h[2] * 1.35) and t.lean ~= nil and t.lean < 20 then look("SIZE", t, `it is {n1(t.size.Y)} studs high; a player is 5 studs high, and a {w} is usually {n1(h[1])} to {n1(h[2])}`) end
 		if is(t.name, BURNS) then for _, o in around(t.mid, math.max(t.size.X, t.size.Z) / 2 + 2) do if o ~= t and (kindOf(o, HEAT)) and air(t, o) < 1 then look("ODD", t, `it can catch fire: it is {n1(air(t, o))} studs from {o.name}`) end end end
 		if kindOf(t, FLOORED) then

@@ -6,9 +6,11 @@ An AI that builds a map types numbers and never sees the result. So crates float
 
 ```
 FIX (measured, almost always a mistake)
-  FLOATING   Palm at (77.1, 13.4, 58.2): nothing holds it up: 1.0 studs of air down to Terrain -> lower it by 1.0
-  SUNK       LampPost at (60, 8.6, 4.6): 5.2 studs lower in its floor than the other 5 of its kind -> raise it by 5.2
+  FLOATING   Palm at (77.1, 13.4, 58.2): nothing holds it up: 1.0 studs of air down to Terrain -> lower it by 1.0 [tried: solves it]
+  SUNK       LampPost at (60, 8.6, 4.6): 5.2 studs lower in its floor than the other 5 of its kind -> raise it by 5.2 [tried: solves it]
 ```
+
+`[tried: solves it]` means that StudCheck did that repair on a copy of the map, together with all the others: the problem was gone and nothing new was wrong. Your own file is never changed.
 
 ![Mistakes StudCheck found on maps it had never seen](results/new-found-in-unseen-maps.jpg)
 
@@ -24,8 +26,27 @@ FIX (measured, almost always a mistake)
 
 ## What it costs
 
-Measuring and pictures: nothing, no tokens, all on your computer, about 15 to 45 seconds for a map of 300 to 700 things (a town of 6,000 parts took about 100). The AI reads a short report.
-`--judge` (optional): fresh AIs read the map as numbers and look at the pictures, for mistakes that no fixed rule can measure. It took 1 to 3 minutes and $0.80 to $1.60 a map, for 300 to 650 things. Later runs only look at what changed.
+Measuring and pictures: nothing, no tokens, all on your computer. For a map of 240 to 740 things: 2 to 5 seconds for a quick look (`--no-pictures`), 7 to 20 seconds with pictures and tried repairs, about 2 seconds after one small change, nothing when nothing changed. Bigger, without pictures: 10,000 crowded parts about 19 seconds, 23,000 about 50. The AI reads a short report.
+`--judge` (optional): fresh AIs read the map as numbers and look at the pictures, for mistakes that no fixed rule can measure. After that first look it remembers what they saw, and where everything stood:
+
+| with `--judge` | time | cost |
+|---|---|---|
+| whole map, 160 to 740 things | 45 seconds to 2 minutes | $0.30 to $0.85 |
+| after one change | about 11 to 29 seconds | $0.03 to $0.07 |
+| nothing changed | 0.1 seconds | $0 |
+| a whole session: 1 full check, 9 changes, 1 full check | | $1.04 and $1.24 on two maps |
+
+After a change the AIs get what changed **and** what stands next to it, or next to the place it left. The report says what the change broke (`NEW`) and what it really solved (`REPAIRED`: the same check ran again on the same thing, and it is right now). What only disappeared, because the thing was deleted or the plan asks something else, is told apart as not proven.
+
+These costs come from runs before an answer that could not be used was counted too. In the three runs with a full log there were none; the others kept only their total, so they may have cost a little more. The report now counts every answer.
+
+## What it remembers, and "what if?"
+
+- `--about Stove` tells at once where every Stove stands, what it touches and how much room is round it, and which mistakes it had. It comes from the last run, and it says so when the map has changed since.
+- A mistake that was repaired and comes back is told as `WRONG AGAIN`, so your AI notices when one repair undoes another.
+- `--try moves.json` answers "what if I move this table?" on a copy, before you build it: what it would solve, and what it would break. `python3 studcheck.py --help` shows how to write the moves.
+
+How good are the repairs? On 21 test maps 161 of 239 sure mistakes got a repair that was tried and works. **That it works does not mean that it is what you wanted**: of 95 things that really stood in the wrong place, 53 went back to within half a stud of the right place, 19 more came nearer, and 23 did not. (Those are maps that the tool was made with, so expect a little less on yours.) Where you meant the thing to be always goes first.
 
 ## What it finds
 
@@ -41,21 +62,23 @@ Measuring and pictures: nothing, no tokens, all on your computer, about 15 to 45
 
 ## How good is it?
 
-Other AIs built six new maps (airport, market, police town, zoo, mansion, sky obby) and separate AIs hid 14 mistakes in each. The rules were not tuned on them. A mistake only counts as found when two different AI graders both say that the report names the right thing **and** the right problem.
+These numbers were measured with version 4.0. Version 4.5 is faster and finds the same measured mistakes on all 59 test maps; the AI part has not been measured again.
 
-| | found, of 84 |
-|---|---|
-| the first version of StudCheck, free | 41 (49%) |
-| this version, free | 44 (52%) |
-| **this version with `--judge`** | **76 (90%)** |
-| this version with `--judge` and a plan file | 77 (92%) |
+Other AIs built six new maps (restaurant, subway, desert, ice rink, factory, island) and separate AIs hid 14 mistakes in each. The tool was finished before it saw them. A mistake only counts as found when two different AI graders both say that the report names the right thing **and** the right problem.
+
+| | found, of 84 | cost a map |
+|---|---|---|
+| the version before, with `--judge` | 77 (92%) | $0.73 to $0.95 |
+| **this version with `--judge`** | **77 (92%)** | **$0.31 to $0.40** |
+| this version with `--judge` and a plan file | 75 (89%) | $0.33 to $0.42 |
 
 What you should know about these numbers:
-- 84 mistakes is a small test. The true number is probably somewhere between 82% and 95%, and per map it went from 11 to 14 of 14.
-- Three faults in the tool itself came to light during the test and were repaired: a busy map did not run, one repeated complaint hid the others, and slopes were told the wrong way round. No rule was added for a mistake that was missed.
+- 84 mistakes is a small test. The true number is probably somewhere between 84% and 96%, and per map it went from 12 to 14 of 14.
+- What it misses differs a little from run to run: a difference of 2 or 3 between two rows means nothing.
+- Without `--judge` it finds about half of the mistakes (measured on six earlier maps: 44 of 84).
 - The mistakes were planted by an AI. Yours may be different.
-- On the same six maps without planted mistakes it still named 3 to 8 things per map. Some of those were real mistakes of the AI that built the map (two signs with the arrow the wrong way), others were wrong. So check before you change something.
-- What it misses differs from run to run. On four of the maps it found 54 of 56 the first time, and a second run found the other 2.
+- On the same six maps without planted mistakes it still named 4 to 10 things per map. Some were real slips of the AI that built the map (the same ceiling rib built twice), others were wrong. So check before you change something.
+- It is weakest at things that are in the wrong place for a reason only a person thinks of, such as a riddle that hangs behind the gate it opens.
 
 It does not see scripts, animations, sound or how fun your game is, and the simulated Roblox is not the real one, so still walk through your map before you publish. It has not been compared with real Studio yet.
 
@@ -63,6 +86,6 @@ This is a community tool, not made by or connected to Roblox.
 
 ## Make it better
 
-`python3 tests/run.py` and `python3 tests/flow.py` check everything in about a minute, for free. Found a mistake that studcheck misses? Put a small map with it in `tests/` first, then write the rule in `check.luau`.
+`python3 tests/run.py`, `tests/flow.py`, `tests/edits.py`, `tests/release.py`, `tests/review.py`, `tests/geometry.py` and `tests/world.py` check everything in about two minutes, for free. Found a mistake that studcheck misses? Put a small map with it in `tests/` first, then write the rule in `check.luau`.
 
-`studcheck.py` starts it all and writes the report, `check.luau` measures and picks the camera places, `shoot.luau` takes the pictures. `relations.luau` has the rules about how things belong together, `plan.luau` tests your plan file, and `read.luau` writes the map down as text. `judge.md` is what the AI that looks at the pictures is told, `reader.md` what the AI that reads the numbers is told.
+`studcheck.py` starts it all and writes the report, `check.luau` measures and picks the camera places, `shoot.luau` takes the pictures. `geometry.luau` works out exactly how deep two boxes are in each other, `repair.luau` thinks of moves that may solve a mistake, and `world.py` is the memory. `relations.luau` has the rules about how things belong together, `plan.luau` tests your plan file, and `read.luau` writes the map down as text. `judge.md` is what the AI that looks at the pictures is told, `reader.md` what the AI that reads the numbers is told.

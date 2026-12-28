@@ -122,26 +122,30 @@ return function(plan, visible, box, thingOf, report, print)
 		end
 		return nil
 	end
-	local function tell(x, text) report("PLAN", true, x, `{text}. The plan says otherwise`) end
+	local function tell(x, text, nr, word, y) report("PLAN", true, x, `{text}. The plan says otherwise`, { rule = { nr, word }, goal = y and { word = word, y = y, within = plan[nr].within or 8 } }) end -- which demand of which rule
 	local rules = 0
-	for _, rule in plan do
+	for nr, rule in plan do
 		local L = find(rule.thing or "?")
-		if #L == 0 then print("@@N " .. (rule.thing or "a rule without \"thing\"")) continue end
+		if #L == 0 then
+			print("@@N " .. (rule.thing or "a rule without \"thing\""))
+			if rule.count and rule.count > 0 then print("@@F " .. game:GetService("HttpService"):JSONEncode({ kind = "PLAN", key = `PLAN{nr}count 0 0`, sure = true, name = rule.thing, path = "", at = {}, size = {}, text = `there is no {rule.thing} on the map, the plan says {rule.count}`, rule = { nr, "count" } })) end
+			continue
+		end
 		rules += 1
-		if rule.count and rule.count ~= #L then tell(L[1], `there are {#L} of {rule.thing}, not {rule.count}`) end
+		if rule.count and rule.count ~= #L then tell(L[1], `there are {#L} of {rule.thing}, not {rule.count}`, nr, "count") end
 		for _, x in L do
 			for word, test in TEST do
 				if rule[word] then
-					local best, text, any = nil, nil, false
+					local best, text, any, to = nil, nil, false, nil
 					for _, y in find(rule[word]) do
 						if y.inst ~= x.inst and not x.inst:IsAncestorOf(y.inst) then
 							local d, said = test(x, y, rule)
 							any = true
 							if not d then best = nil break end
-							if not best or d < best then best, text = d, said end
+							if not best or d < best then best, text, to = d, said, y end
 						end
 					end
-					if not any then print("@@N " .. rule[word]) elseif best then tell(x, text) end
+					if not any then print("@@N " .. rule[word]) elseif best then tell(x, text, nr, word, to) end
 				end
 			end
 			if rule.size then
@@ -149,10 +153,10 @@ return function(plan, visible, box, thingOf, report, print)
 				local w, d = math.max(b[1], b[3]), math.min(b[1], b[3])
 				local function off(have, want) return math.abs(have - want) > math.max(0.4, want * 0.2) end
 				if off(a.Y, b[2]) or off(math.max(a.X, a.Z), w) or off(math.min(a.X, a.Z), d) then
-					tell(x, `measures {n1(a.X)} x {n1(a.Y)} x {n1(a.Z)}, not {n1(b[1])} x {n1(b[2])} x {n1(b[3])}`)
+					tell(x, `measures {n1(a.X)} x {n1(a.Y)} x {n1(a.Z)}, not {n1(b[1])} x {n1(b[2])} x {n1(b[3])}`, nr, "size")
 				end
 			end
-			if rule.clear then local text = blocked(x, rule) if text then tell(x, text) end end
+			if rule.clear then local text = blocked(x, rule) if text then tell(x, text, nr, "clear") end end
 		end
 		if rule.step then -- a row to jump or walk along, in the order of the numbers in the names
 			local row = table.clone(L)
@@ -162,7 +166,7 @@ return function(plan, visible, box, thingOf, report, print)
 			for i = 2, #row do
 				if bad[i] and not bad[i - 1] then -- two bad steps in a row have one cause: the thing between them
 					local x = row[i]
-					tell(x, `is {n1(apart(row[i - 1], x, FLAT))} studs beside and {n1(x.hi.Y - row[i - 1].hi.Y)} above {row[i - 1].name}: too far for the step of {rule.step}`)
+					tell(x, `is {n1(apart(row[i - 1], x, FLAT))} studs beside and {n1(x.hi.Y - row[i - 1].hi.Y)} above {row[i - 1].name}: too far for the step of {rule.step}`, nr, "step")
 				end
 			end
 		end

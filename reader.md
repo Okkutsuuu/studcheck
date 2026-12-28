@@ -7,7 +7,14 @@ Work through it group by group. For each group first say in a few words what it 
 - Joins: parts that belong together should meet (umbrella on its pole, mattress on its frame, handle on its door, roof over all walls); nothing should cut through a neighbour, a chair back through a table top.
 - Fronts: work out from the parts where the front is (screen, drawer, door, seat before its backrest, bowl before the tank, mouth of an oven, text) and then look at "room" on that side. The front must have room and look at its user: a chair at its table, a console at its seat, a counter at its customers, a sign at the readers. Front against a wall is a mistake.
 - Direction: does each arrow or sign point to where that thing really is on this map? Do a dish, lamp, telescope, ramp, slope, stair look the way they work?
+- Openings: every door, gate, hatch, window and stair. Is the opening high and wide enough for a player (door 5 by 2.5 or more), is the way free on both sides, is the hatch or gap right above the ladder or stair, does the railing guard the open side and leave the way free? A wall or fence that stops too early leaves a hole people can walk through.
+- Use: can the player get to what is made for them (fountain, seat, shop, button), on their side of the fence? Does a spawn look at the place, not away from it?
 - Way: is something in a road, lane, path, door opening, stair foot, gate or bridge where people or cars pass?
+- Row to jump or climb: list the platforms or steps in the order of their names or of the way, and work out for every pair the gap from edge to edge and the difference in height. A gap or rise that is far above the others, or above 11 across or 6.5 up, breaks the course.
+- Rank: what has an order (podium places, numbered rooms, levels, rows, prices) must follow it: first place highest, then second, then third.
+- Fit: a banner, sign, door, curtain, lid or board may not be wider or higher than the arch, frame, wall or posts that hold it.
+- Two sides: at a counter, desk, booth or bar find the side of the staff (stool, shelf, back wall) and the side of the visitors. Screens, keys and drawers face the staff, signs and goods face the visitors.
+- Words: what a label, sign or name says must be true of what stands there (goods on the stall, arrow, room, number). Does something stand on a spawn, in a goal or in a portal?
 - Sense: is each thing in the room or place where it belongs, on what it belongs on, and not where it does harm? Is a name, number or order wrong?
 - Size: is it a sensible size for a player of 5 studs and next to the things it is used with?
 Do the arithmetic before you claim something. Report only what the numbers prove or make very likely, and what a player would notice or be hindered by. Contact of 0 and small overlaps of touching parts are normal. Do not report style, missing decoration, or a whole kind of thing that is built the same way everywhere on purpose.

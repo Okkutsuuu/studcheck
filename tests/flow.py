@@ -14,7 +14,8 @@ def memory():
     want("measuring alone asks no AI", "PRETEND" not in run(B, *out))
     want("the first judge after that still reads the whole map", "PRETEND" in run(B, *out, "--judge"))
     t = run(B, *out, "--judge"); want("a second judge has nothing new to read, but what it said is told again", "PRETEND" in t and "$0.01" not in t and "$0.02" not in t)
-    want("until the thing is changed", "PRETEND" not in run(CITY / "clean.rbxl", *out))
+    want("when the thing moves, it says that this must be checked again", "changed since then" in run(CITY / "clean.rbxl", *out))
+    t = run(CITY / "clean.rbxl", *out, "--judge"); want("the AI is asked again and says it again: told once, and not called repaired", "REPAIRED" not in t and "NOT ON THE LIST" not in t and t.count("PRETEND") == 1)
 def trouble():
     out = ("--out", tmp / "b", "--no-pictures"); t = run(B, *out, "--judge", pretend="broken")
     want("a judge that fails is said, and the measured part still comes", "JUDGE NOT DONE" in t and "FIX" in t); want("and it is asked again next time", "PRETEND" in run(B, *out, "--judge"))
