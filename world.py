@@ -1,5 +1,5 @@
 """What StudCheck remembers of a map from run to run: every thing with what stands round it, and the life of every mistake."""
-import fnmatch, re, sqlite3
+import fnmatch, re, sqlite3, uuid
 
 def open_(file):
     for _ in range(2):
@@ -9,7 +9,15 @@ def open_(file):
                 create table if not exists things(id int, name text, line text);
                 create table if not exists mistakes(kind text, path text, name text, rule text, first int, last int, state text, times int, primary key(kind, path, name, rule));""")
             return db
-        except sqlite3.DatabaseError: db.close(); file.unlink() # it is damaged: what it knew is lost, but nothing else
+        except sqlite3.DatabaseError as exc:
+            db.close()
+            # A busy or read-only database can still hold valid history.
+            code = getattr(exc, "sqlite_errorname", "")
+            corrupt = code == "SQLITE_NOTADB" or code.startswith("SQLITE_CORRUPT")
+            if not code:  # Python 3.9 and 3.10
+                corrupt = str(exc) in ("file is not a database", "database disk image is malformed")
+            if not corrupt or not file.exists(): raise
+            file.rename(file.with_name(f"{file.name}.{uuid.uuid4().hex}.damaged"))
     raise SystemExit(f"CHECK NOT DONE: {file} cannot be written")
 
 def remember(file, place, lines, here, repaired, there):

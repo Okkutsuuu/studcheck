@@ -18,7 +18,7 @@
            --wait N              game seconds the map may take to build itself (default 20)
 
 Exit code: 0 nothing wrong, 1 something to fix or look at, 2 the check itself could not be done."""
-import argparse, base64, collections, concurrent.futures, hashlib, json, math, os, pathlib, re, shutil, struct, subprocess, sys, tempfile
+import argparse, base64, collections, concurrent.futures, hashlib, itertools, json, math, os, pathlib, re, shutil, sqlite3, struct, subprocess, sys, tempfile
 import world
 
 HERE = pathlib.Path(__file__).resolve().parent
@@ -219,6 +219,10 @@ def read(lines, areas, found, claims, fresh, model):
     for l in lines:
         if size >= full and len(parts) < n: parts.append([]); size = 0
         parts[-1].append(l); size += len(l)
+    whole = {l.split(" ", 1)[0]: l for l in lines}
+    for p in parts: # "made as 12" says nothing to an AI that does not get 12, so it is told in full there
+        mine = {l.split(" ", 1)[0] for l in p}
+        p[:] = [re.sub(r"(?<= \| )made and turned exactly as (\d+)", lambda m: m[0] if m[1] in mine else whole[m[1]].split(" | ")[1], l) for l in p]
     hint = lambda i, f: f"hint {i}: thing {f['id']} {f['name']} at {f['at']}: {f['kind']}, {f['text']}"
     asked = [i for i, f in enumerate(found) if f.get("id") in T and f["kind"] != "PLAN"] # a broken plan is a fact, not a hint
     old = {len(found) + k: f for k, f in enumerate(claims)}
@@ -265,9 +269,14 @@ def demand(rule, word): # one demand of one rule, the same as long as the plan a
 
 def fix(f):
     r = f.get("repair", {})
-    if r.get("works"): return f" -> {r['say']} [tried: solves it]"
+    if r.get("works"): return f" -> {r['say']} [tried: " + (f"it is no longer {f['kind']}, but the plan wants it {f['unsure']}, which is not in the map]" if f.get("unsure") else "solves it]")
     if r: return plain(f) + f" [tried, but {r['why'][:150]}]"
     return plain(f)
+
+def made_by(chains): # the script lines that made these things: the ones they share, or else the first of each
+    chains = [c for c in chains if c]; first = list(dict.fromkeys(c[0] for c in chains))
+    L, by = ([s[0] for s in itertools.takewhile(lambda s: len(set(s)) == 1, zip(*chains))], " < ") if len(first) == 1 else (first[:6], ", ")
+    return by.join(x if i == 0 or x.split(":")[0] != L[i - 1].split(":")[0] else x.split(":")[1] for i, x in enumerate(L)) + (f" and {len(first) - 6} more" if len(first) > 6 else "")
 
 def plain(f): # the first idea, not tried
     d, o = f.get("drop"), f.get("out")
@@ -297,7 +306,10 @@ def main():
     if rules is not None and not (isinstance(rules, list) and all(isinstance(x, dict) for x in rules)): stop(f"{plan} must be a list of rules like {{\"thing\": \"Hood\", \"above\": \"Stove\"}}")
     out.mkdir(parents=True, exist_ok=True)
     placed = hashlib.sha256(place.read_bytes()).hexdigest() if place.suffix != ".json" else None
-    if a.about: print(world.about(out / "world.db", a.about, placed)); sys.exit()
+    if a.about:
+        try: print(world.about(out / "world.db", a.about, placed))
+        except (sqlite3.DatabaseError, OSError) as exc: stop(f"Cannot read map memory: {exc}")
+        sys.exit()
     memory = out / "seen.json" # what stood in the map last time, and what was wrong
     past = json.loads(memory.read_text()) if memory.exists() else {}
     if past.get("version") != 5: past = dict(accepted=past.get("accepted", []))
@@ -308,7 +320,7 @@ def main():
     sig = None
     if place.suffix != ".json":
         sig = sha(place.read_bytes(), json.dumps([rules, a.judge, a.no_pictures, a.pictures, a.wait, a.shadows, a.width]).encode(), *[f.read_bytes() for f in sorted(HERE.glob("*.luau")) + [HERE / "studcheck.py", HERE / "world.py", HERE / "judge.md", HERE / "reader.md"]], *[pathlib.Path(m).read_bytes() for m in a.models + a.textures])
-        if before and sig == past.get("sig") and not a.accept and (out / "report.txt").exists():
+        if before and sig == past.get("sig") and not a.accept and not a.try_ and (out / "report.txt").exists():
             print("Nothing changed since the last run, so this is the same report ($0).\n" + (out / "report.txt").read_text()); sys.exit(past["code"])
     with tempfile.TemporaryDirectory(prefix="studcheck-") as tmp:
         tmp = pathlib.Path(tmp); (tmp / "shots").mkdir(); (tmp / "assets").mkdir()
@@ -335,27 +347,36 @@ def main():
                 room.give("config", config); room.give("samples", lua_samples(models))
                 return room.answer("check")
             finally: room.close()
-        def wrong_after(moves): # on a copy: the place itself is never changed
-            return [f for l in measure(f"return {{{said}moves={json.dumps(json.dumps(moves))},read=false,wait={a.wait},pictures=0}}") if l[:4] in ("@@B ", "@@F ") for f in [json.loads(l[4:])]]
+        def trial(moves): return measure(f"return {{{said}moves={json.dumps(json.dumps(moves))},read=false,wait={a.wait},pictures=0}}") # on a copy: the place itself is never changed
+        def wrong_in(told): return [json.loads(l[4:]) for l in told if l[:4] in ("@@B ", "@@F ")]
+        def wrong_after(moves): return wrong_in(trial(moves))
         try:
             if a.try_:
-                with concurrent.futures.ThreadPoolExecutor(2) as pool: old, new = pool.map(lambda m: {f["key"]: f for f in wrong_after(m)}, ([], json.loads(pathlib.Path(a.try_).read_text())))
+                with concurrent.futures.ThreadPoolExecutor(2) as pool: was, then = pool.map(trial, ([], json.loads(pathlib.Path(a.try_).read_text())))
+                old, new = ({f["key"]: f for f in wrong_in(L)} for L in (was, then))
+                taken = {n for l in then if l.startswith("@@G ") for n in l[4:].split()}; gone = {k for k, f in old.items() if k not in new and k.split()[-2] in taken and f["kind"] != "DOUBLE"} # taking one of two copies away does repair it
+                blind = sorted({l[4:] for l in then if l.startswith("@@N ")} - {l[4:] for l in was if l.startswith("@@N ")})
                 print("TRIED ON A COPY. Your map is not changed, and this is not remembered.")
-                for word, L in ("SOLVED", [f for k, f in old.items() if k not in new]), ("NEW", [f for k, f in new.items() if k not in old]):
+                for word, L in ("SOLVED", [f for k, f in old.items() if k not in new and k not in gone]), ("NEW", [f for k, f in new.items() if k not in old]):
                     print(f"{word}: {len(L) or 'nothing'}"); [print(f"  {f['kind']:10} {f['name']} at ({', '.join(map(str, f['at']))}): {f['text']}") for f in L]
-                sys.exit(1 if set(new) - set(old) else 0)
+                if gone: print("NOT SOLVED, the thing itself is gone: " + ", ".join(sorted({f"{old[k]['name']} ({old[k]['kind']})" for k in gone})))
+                if blind: print(f"CANNOT BE CHECKED ANY MORE, the plan names what is no longer in the map: {', '.join(blind)}")
+                sys.exit(1 if set(new) - set(old) or blind else 0)
             told = measure(config)
         except (Broken, OSError, ValueError) as e: stop(f"the map could not be measured to the end:\n{e}")
         got = lambda k: [json.loads(l[4:]) for l in told if l.startswith("@@" + k + " ")]
         S, found, views, errors = got("S")[0], got("F"), got("V"), got("E")
         names = {t[0]: t for t in got("T")}
+        unsure = dict(got("U"))
+        for f in found:
+            if f.get("path") in unsure: f["unsure"] = unsure[f["path"]]
         for f in found: f["rule"] = demand(rules[f["rule"][0] - 1], f["rule"][1]) if f.get("rule") else ""
         about = {int(i) for l in told if l.startswith("@@Q ") for i in l[4:].split()}
         choices = {f["key"]: [] for f in found if f["sure"] and f.get("key")}
         for y in got("Y"): choices.get(y["key"], []).append(y)
         choices = {k: L for k, L in choices.items() if L}
         minds = concurrent.futures.ThreadPoolExecutor(3)
-        trying = minds.submit(rehearse, wrong_after, set(got("B")[0]), choices) if choices and not a.no_pictures and S["parts"] <= 5000 else None # it takes as long as the pictures, so it is done meanwhile; a bigger map would take minutes
+        trying = minds.submit(rehearse, wrong_after, set(got("B")[0]), choices) if choices and not errors and not a.no_pictures and S["parts"] <= 5000 else None # it takes as long as the pictures, so it is done meanwhile; a bigger map would take minutes
         things = [h for l in told if l.startswith("@@H") for h in l[4:].split()]; now = {h.split(":")[0] for h in things}
         if S["things"] == 0: stop("the map is empty: nothing visible was built. Does a script build it after a button or a menu?")
         lines, areas = [l[4:] for l in told if l.startswith("@@L ")], [l[4:] for l in told if l.startswith("@@G ")]
@@ -452,11 +473,17 @@ def main():
         off = n if why else min(n, max(0, past["there"].get(path, 0) - there.get(path, 0))) if path else 0
         if n > off: repaired.append(k)
         solved += [f"{name} ({kind})"] * (n - off); unproven += [(f"{name} ({kind})", why or "it is not on the map any more")] * off
-    again_wrong = [] if errors else world.remember(out / "world.db", placed, [l[4:] for l in told if l.startswith("@@A ")], here, repaired, there)
+    again_wrong, memory_error = [], None
+    if not errors:
+        try:
+            again_wrong = world.remember(out / "world.db", placed, [l[4:] for l in told if l.startswith("@@A ")], here, repaired, there)
+        except (sqlite3.DatabaseError, OSError) as exc:
+            memory_error = str(exc)
     broke = [f"{k[2]} ({k[0]})" for k in (here - then).elements()] + ([f"{f['name']} (SEEN)" for f in seen] if before else [])
     cost = spent() if a.judge else None; unpriced = bills.count(None)
     old_seen = [] if a.accept else claims
     L = []
+    if memory_error: L += [f"WARNING: Could not update map history. {memory_error}", ""]
     if failed: L += [f"JUDGE NOT DONE, so not everything was checked. It said: {'; '.join(failed)}", ""]
     if errors: L += [f"WARNING: {S['errors']} script errors while the map was built, so parts of it may be missing. First: {errors[0][0]}", ""]
     def tell(title, some): # one line for each thing; the same news about several of a kind is told once
@@ -467,7 +494,7 @@ def main():
             told = {}
             for fs in g: told.setdefault("; also: ".join(f["text"] + fix(f) for f in fs), []).append(fs[0])
             for text, same in list(told.items())[:4]:
-                L.append(f'  {same[0]["kind"]:10} {same[0]["name"]} at ' + " ".join(f"({', '.join(map(str, f['at']))})" for f in same[:8] if f["at"]) + (f" and {len(same) - 8} more" if len(same) > 8 else "") + f": {text}")
+                L.append(f'  {same[0]["kind"]:10} {same[0]["name"]} at ' + " ".join(f"({', '.join(map(str, f['at']))})" for f in same[:8] if f["at"]) + (f" and {len(same) - 8} more" if len(same) > 8 else "") + f": {text}" + "".join(f" {{{w}{x}}}" for w, x in (("", made_by([f.get("made") for f in same])), ("other: ", made_by([f.get("made2") for f in same]))) if x))
             if len(told) > 4: L.append(f"  {'':10} ... and {len(told) - 4} more {g[0][0]['name']} like this, all in report.json")
     sure, maybe = [f for f in new if f["sure"]], [f for f in new if not f["sure"]]
     if before:
@@ -483,6 +510,7 @@ def main():
     if rules is not None: L.append(f"PLAN: {len(rules)} rules checked." + (f" NOT IN THE MAP, so not checked: {', '.join(lost)}." if lost else ""))
     if hidden: L.append(f"{len(hidden)} accepted as on purpose are not listed.")
     L.append(f"{S['things']} things checked: {len(sure)} to fix, {len(maybe)} to look at" + (f", {len(seen)} seen by the judge (${cost:.2f}{f' or more: {unpriced} of {len(bills)} AI answers did not say what they cost' if unpriced else ''})" if cost is not None else "") + ".")
+    if any(f.get("made") for f in new): L += ["", "{Build:12 < 40} = the script lines that made it: line 12 of the script Build, called from line 40. One line often makes the same mistake many times, so repair the line, not each thing."]
     if sure: tell("FIX (measured, almost always a mistake" + ("; [tried: solves it] = one way that was done on a copy of the map: the problem is gone and nothing new is wrong. Where you meant the thing to be goes first)" if any(f.get("repair", {}).get("works") for f in sure) else ")"), sure)
     if untried: L += [untried]
     if maybe: tell("LOOK (may be on purpose: check it against what you meant)", maybe)
@@ -495,11 +523,11 @@ def main():
     if views:
         L += ["", f"PICTURES in {out} ({len(views)}{'' if not S['unseen'] else '; no good view of ' + str(S['unseen']) + ' things'}). In each: name (across %, down %)"]
         for v in views: L += [f"  view{v['n']:02d}.png  " + ", ".join(f"{names[i][1]} ({x},{y})" for i, x, y in v["shows"])]
-    (out / "report.txt").write_text("\n".join(L)); (out / "report.json").write_text(json.dumps(dict(summary=S, found=new + seen, doubt=doubt, repaired=solved, unproven=unproven, broke=broke, not_in_map=lost, cost=cost, ai_calls=len(bills), unpriced_calls=unpriced, views=views, things=list(names.values()), errors=errors)))
+    (out / "report.txt").write_text("\n".join(L)); (out / "report.json").write_text(json.dumps(dict(summary=S, found=new + seen, doubt=doubt, repaired=solved, unproven=unproven, broke=broke, not_in_map=lost, cost=cost, ai_calls=len(bills), unpriced_calls=unpriced, memory_error=memory_error, views=views, things=list(names.values()), errors=errors)))
     print("\n".join(L))
     code = 2 if failed else 1 if new or seen or errors else 0
     memory.write_text(json.dumps(dict(version=5, measurer=measurer, there=there, things=things, claims=[] if a.accept else seen[:len(seen) - len(old_seen)] + old_seen if old_seen else seen, rules=rules_of, looked=[key(f) for f in found if not f["sure"]], fine=sorted(fine), accepted=sorted(accepted),
-        wrong=list(here.items()), sig=None if failed or errors else sig, code=code, **saw)))
+        wrong=list(here.items()), sig=None if failed or errors or memory_error else sig, code=code, **saw)))
     sys.exit(code)
 
 if __name__ == "__main__": main()

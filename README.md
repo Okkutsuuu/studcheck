@@ -40,11 +40,15 @@ After a change the AIs get what changed **and** what stands next to it, or next 
 
 These costs come from runs before an answer that could not be used was counted too. In the three runs with a full log there were none; the others kept only their total, so they may have cost a little more. The report now counts every answer.
 
+## It names the line to repair
+
+When a script builds the map, every mistake comes with the script lines that made it: `{Build:272 < 552}` is line 272 of the script Build, called from line 552. An AI repairs a script, not a part, and one wrong line often makes the same mistake ten times. (Not for maps that were saved from Studio without such a script. A copy made with something like `list[1]:Clone()` may have no line.)
+
 ## What it remembers, and "what if?"
 
 - `--about Stove` tells at once where every Stove stands, what it touches and how much room is round it, and which mistakes it had. It comes from the last run, and it says so when the map has changed since.
 - A mistake that was repaired and comes back is told as `WRONG AGAIN`, so your AI notices when one repair undoes another.
-- `--try moves.json` answers "what if I move this table?" on a copy, before you build it: what it would solve, and what it would break. `python3 studcheck.py --help` shows how to write the moves.
+- `--try moves.json` answers "what if I move this table?" on a copy, before you build it: what it would solve, and what it would break. Taking a thing away does not count as solving its mistake, and a rule of your plan that can no longer be checked is told. `python3 studcheck.py --help` shows how to write the moves.
 
 How good are the repairs? On 21 test maps 161 of 239 sure mistakes got a repair that was tried and works. **That it works does not mean that it is what you wanted**: of 95 things that really stood in the wrong place, 53 went back to within half a stud of the right place, 19 more came nearer, and 23 did not. (Those are maps that the tool was made with, so expect a little less on yours.) Where you meant the thing to be always goes first.
 
@@ -62,7 +66,29 @@ How good are the repairs? On 21 test maps 161 of 239 sure mistakes got a repair 
 
 ## How good is it?
 
-These numbers were measured with version 4.0. Version 4.5 is faster and finds the same measured mistakes on all 59 test maps; the AI part has not been measured again.
+### Real mistakes, free
+
+An AI wrote ten whole maps in one go (harbor, hotel, village, school, spaceport, museum, farm, hospital, subway, castle; they are in `tests/wild`). Nothing was planted: these are the mistakes that it really makes. Then the same AI got one try to repair its own script.
+
+| wrong places | five new maps | the five maps this version was made with |
+|---|---|---|
+| as the AI built them | 75 | 193 |
+| after it looked for mistakes itself | 61 | 65 |
+| **after it got the report of StudCheck** | **7** | **1** |
+
+What you should know about these numbers:
+- StudCheck counted them itself, so they only hold mistakes that it can measure. A sign that points the wrong way is not in them.
+- It was one try a map (two answers that the test could not read were asked again). Another try gives other numbers.
+- The AI did not repair by taking things away: of 6,755 things only 36 posts are gone, such as the second post where two fences meet.
+- 4 of the 7 that are left are a false alarm (fence posts that do stand on their floor).
+- The report of version 4.5, without script lines, left 8 on the new maps. So the lines did not clearly make the repairs better there.
+- On the new maps 32 things were called sure mistakes. Checked by hand, 29 were real. Two of the other three are no longer called sure.
+
+`python3 tests/wild.py` checks for free that the real mistakes in these maps are still found. With `--repair` it does the whole test again (about $0.45 a map).
+
+### Planted mistakes, with `--judge`
+
+These numbers were measured with version 4.0; the AI part has not been measured again since.
 
 Other AIs built six new maps (restaurant, subway, desert, ice rink, factory, island) and separate AIs hid 14 mistakes in each. The tool was finished before it saw them. A mistake only counts as found when two different AI graders both say that the report names the right thing **and** the right problem.
 
@@ -86,6 +112,6 @@ This is a community tool, not made by or connected to Roblox.
 
 ## Make it better
 
-`python3 tests/run.py`, `tests/flow.py`, `tests/edits.py`, `tests/release.py`, `tests/review.py`, `tests/geometry.py` and `tests/world.py` check everything in about two minutes, for free. Found a mistake that studcheck misses? Put a small map with it in `tests/` first, then write the rule in `check.luau`.
+`python3 tests/run.py`, `tests/flow.py`, `tests/edits.py`, `tests/release.py`, `tests/review.py`, `tests/geometry.py`, `tests/world.py` and `tests/wild.py` check everything in about two minutes, for free. Found a mistake that studcheck misses? Put a small map with it in `tests/` first, then write the rule in `check.luau`.
 
 `studcheck.py` starts it all and writes the report, `check.luau` measures and picks the camera places, `shoot.luau` takes the pictures. `geometry.luau` works out exactly how deep two boxes are in each other, `repair.luau` thinks of moves that may solve a mistake, and `world.py` is the memory. `relations.luau` has the rules about how things belong together, `plan.luau` tests your plan file, and `read.luau` writes the map down as text. `judge.md` is what the AI that looks at the pictures is told, `reader.md` what the AI that reads the numbers is told.

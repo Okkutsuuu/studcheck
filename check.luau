@@ -14,7 +14,8 @@ local function answer() -- the engine hands over a limited piece at a time
 end
 local HOUSE, SMALL, TOUCH = 60, 16, 0.1 -- wider than HOUSE is a map, not an object; a model up to SMALL is one thing; a gap below TOUCH is contact
 
-local errors, born, person = require("./boot")(cfg.wait)
+local made = {} -- which script lines made each part
+local errors, born, person = require("./boot")(cfg.wait, not cfg.moves and made)
 
 ----- the parts you can see
 local fell, parts, solidBefore = {}, {}, {}
@@ -31,6 +32,7 @@ for _, d in workspace:GetDescendants() do
 	end
 end
 local order = {} for i, p in parts do order[p] = i end -- the same number for the same part in every run
+if cfg.moves and #errors > 0 then error(`Cannot try a move after a map script failed: {string.sub(errors[1], 1, 240)}`) end
 if cfg.moves then -- a rehearsal: is a repair any good? Only this run of the map is changed
 	for _, m in game:GetService("HttpService"):JSONDecode(cfg.moves) do
 		if m.thing then -- the builder asks: what if?
@@ -48,6 +50,7 @@ if cfg.moves then -- a rehearsal: is a repair any good? Only this run of the map
 			if not m.take then m.by = { (CFrame.new(best[2] + V3(table.unpack(m.move or { 0, 0, 0 }))) * CFrame.Angles(0, math.rad(m.turn or 0), 0) * CFrame.new(-best[2])):GetComponents() } end
 		end
 		local to = {}
+		if m.take then print("@@G " .. table.concat(m.parts, " ")) end -- what is gone is not repaired
 		for _, i in m.parts or {} do if m.by then to[parts[i]] = CFrame.new(table.unpack(m.by)) * parts[i].CFrame else parts[i].Parent = nil end end
 		for p, c in to do p.CFrame = c end
 		if m.add then
@@ -265,11 +268,20 @@ end end
 ----- findings
 local found, behind = {}, {} -- behind: what a repair has to move
 local function where(v) return { math.round(v.X * 10) / 10, math.round(v.Y * 10) / 10, math.round(v.Z * 10) / 10 } end
+local built, all = {}, 0 -- how many parts each script line made
+for _, p in parts do all += 1 for _, l in made[p] or {} do built[l] = (built[l] or 0) + 1 end end
+local function blame(p) -- the lines that made this part, without the helpers that make everything
+	local L = made[p]
+	if not L or #L == 0 then return nil end
+	local i = 1 while i < #L and built[L[i]] > math.max(20, all / 10) do i += 1 end
+	return table.move(L, i, math.min(#L, i + 3), 1, {})
+end
 local function report(what, sure, t, text, more)
 	local f = more or {}
 	behind[f] = { t = t, part = f.part, other = f.other, out = f.way, shift = f.shift, comp = f.comp, goal = f.goal }
 	f.other, f.way, f.shift, f.comp, f.goal = nil, nil, nil, nil, nil
 	f.key = `{what}{if f.rule then table.concat(f.rule) else ""} {order[behind[f].part or t.main or t.parts[1]]} {if behind[f].other then order[behind[f].other.main] else 0}`
+	f.made, f.made2 = f.made or blame(behind[f].part or t.main or t.parts[1]), f.made2 or behind[f].other and blame(behind[f].other.main)
 	f.kind, f.sure, f.name, f.path, f.at, f.size, f.text, f.id = what, sure, t.name, t.inst:GetFullName(), where(t.mid), where(t.size), text, t.id
 	if f.part then -- it is about one part of the thing
 		if #t.parts > 1 then f.name, f.path = `{f.part.Name} of {t.name}`, f.part:GetFullName() end
@@ -424,6 +436,20 @@ for _, t in things do
 	t.gap = if gap and gap > 0.3 then gap else t.off
 	t.stands = rests > 0.2 or t.off ~= nil and t.off < 0.3
 end
+local function step(t, way) -- the next one of its kind up (1) or down (-1) a stair
+	for _, k in t.kin do
+		local d = k.mid - t.mid
+		if d.Y * way > 0.05 and d.Y * way < 2.5 and (d * V3(1, 0, 1)).Magnitude < math.max(t.size.X, t.size.Z) * 1.5 then return k end
+	end
+	return nil
+end
+local function endOfStair(t) -- its first step stands on the floor and its last one meets the next floor, the others do not: so it should be
+	for _, way in { 1, -1 } do
+		local k = step(t, way)
+		if k and not step(t, -way) and step(k, way) then return true end
+	end
+	return false
+end
 local function peers(t) -- up to forty others of its kind, enough to know what is usual
 	local L, step = {}, math.max(1, #t.kin // 40)
 	for i = 1, #t.kin, step do if t.kin[i] ~= t then table.insert(L, t.kin[i]) end end
@@ -444,7 +470,7 @@ for _, t in things do
 		local d, slack = t.off - m, math.max(0.35, 3 * median(dev), t.rough)
 		if not t.stands and t.gap and t.gap < 25 and not t.between then
 			report("RAISED", kinN >= 3 or t.gap < t.size.Y * 2, t, `it touches something beside it, but stands on nothing: {n1(t.gap)} studs of air under it; the other {kinN} of its kind stand on the floor`, { drop = t.gap })
-		elseif d < -slack then
+		elseif d < -slack and m < 1 then -- only if the others do stand on a floor
 			local alike = 0
 			for _, k in like do if k.off and math.abs(k.off - t.off) < 0.15 then alike += 1 end end
 			report("SUNK", median(dev) < 0.15 and t.rough < 0.3 and alike < 2, t, `{n1(-d)} studs lower in its floor than the other {#offs} of its kind`, { drop = d })
@@ -452,7 +478,7 @@ for _, t in things do
 	end
 	local hung, overs = 0, others(t, "over")
 	for _, k in like do if not k.stands and k.gap and k.gap > 3 then hung += 1 end end
-	if kinN >= 2 and hung > kinN * 0.7 and t.rests > 0.5 and #t.parts < 12 then
+	if kinN >= 2 and hung > kinN * 0.7 and t.rests > 0.5 and #t.parts < 12 and not endOfStair(t) then
 		report("FALLEN", kinN >= 3, t, `it stands on the floor, the other {kinN} of its kind hang above it`, { drop = (t.gap or 0) - median(others(t, "gap")) })
 	elseif t.tips and long(t.main) < HOUSE and not t.floats then
 		report("OVERHANG", #overs == 0 or median(overs) < 0.1, t, `it would tip over: most of it hangs over an edge, only {math.round(t.rests * 100)}% of its foot rests on something`)
@@ -584,12 +610,12 @@ local function overlap(a, b, least) -- how deep two boxes are in each other, the
 	if best <= least then return nil end
 	return best, way, false
 end
-local function wet(o) local n = string.lower(o.name) for _, w in { "water", "lake", "river", "pond", "ocean", "pool", "sea" } do if string.match(n, `%f[%a]{w}%f[%A]`) or string.match(n, w .. "$") or string.match(o.name, `^{string.upper(string.sub(w, 1, 1))}{string.sub(w, 2)}%u`) then return true end end return false end
+local function wet(name) local n = string.lower(name) for _, w in { "water", "lake", "river", "pond", "ocean", "pool", "sea" } do if string.match(n, `%f[%a]{w}%f[%A]`) or string.match(n, w .. "$") or string.match(name, `^{string.upper(string.sub(w, 1, 1))}{string.sub(w, 2)}%u`) then return true end end return false end
 for _, t in things do
 	local hosts = {}
 	for _, p in t.parts do for _, q in nearTo[p] do
 		local o = thingOf[q]
-		if o ~= t and not wet(o) and (o.vol > t.vol or o.vol == t.vol and o.id > t.id) then
+		if o ~= t and not wet(o.name) and not (solidBefore[q] == false and wet(o.inst.Parent.Name)) and (o.vol > t.vol or o.vol == t.vol and o.id > t.id) then
 			local deep, way, exact = overlap(p, q, 0.15 + HAIR)
 			if deep then
 				local h = hosts[o] or { deep = 0, parts = {}, n = 0 }
@@ -628,12 +654,13 @@ for _, t in things do
 		local odd = usual and b.share > usual + 0.12
 		local rough = not odd and shape[b.o.main] == "Other" -- an uploaded model is known only by its rough collision shape
 		local fits = kinOf and (isDoor(t) or string.find(string.lower(t.name), "window") or string.find(string.lower(t.name), "frame")) -- built into its wall
+		local pin = string.match(string.lower(t.name), "axle$") or string.match(string.lower(t.name), "shaft$") or string.match(string.lower(t.name), "hinge$") -- made to sit in something
 		local text = `{math.round(b.share * 100)}% of it is inside {b.o.name}, {n1(b.deep)} studs deep`
 		if fits or usual and not odd then -- all of its kind are like this: built so
 		elseif b.share > 0.97 and not kinOf then report("HIDDEN", not rough, t, `completely inside {b.o.name}: nobody can see it`, { into = b.o.name, measured = evidence(b), other = b.o })
 		elseif b.share > 0.97 then report("HIDDEN", false, t, `completely inside {b.o.name}`, { into = b.o.name, measured = evidence(b), other = b.o })
 		elseif not kinOf and not flat and (b.share > 0.25 or odd) and b.deep > 0.4 + HAIR then
-			report("CLASH", not rough, t, text .. (if usual then `; others of its kind {math.round(usual * 100)}%` else ""), { into = b.o.name, measured = evidence(b), out = where(b.way * b.deep), way = b.way * b.deep, other = b.o })
+			report("CLASH", not rough and not endOfStair(t) and not pin, t, text .. (if usual then `; others of its kind {math.round(usual * 100)}%` else ""), { into = b.o.name, measured = evidence(b), out = where(b.way * b.deep), way = b.way * b.deep, other = b.o })
 		elseif b.share > 0.25 or odd or usual and #L >= 3 and usual < 0.01 and b.deep > 0.3 + HAIR then report("CLASH", false, t, text, { into = b.o.name, measured = evidence(b), out = where(b.way * b.deep), way = b.way * b.deep, other = b.o }) end
 	end
 end
@@ -742,7 +769,8 @@ for i, a in slopes do
 	end
 	local t = a.t
 	local rise = a.hi.Y - a.lo.Y
-	if a.n.Y > 0.6 and rise > 0.7 and #t.parts <= 4 and not t.told then -- a ramp whose high end is at the low floor
+	local s = a.p.Size
+	if a.n.Y > 0.6 and rise > 0.7 and s.X + s.Y + s.Z - math.max(s.X, s.Y, s.Z) - math.min(s.X, s.Y, s.Z) > 1.5 and #t.parts <= 4 and not t.told then -- a ramp whose high end is at the low floor
 		local rp = notSelf(t)
 		local function floorAt(side) local hit = workspace:Raycast(V3(a.p.Position.X, a.hi.Y + 1.5, a.p.Position.Z) + a.down * side * (ext / 2 + 0.8), -up * 60, rp) return hit and hit.Position.Y or -1e9 end
 		local below, above = floorAt(1), floorAt(-1)
@@ -824,7 +852,7 @@ for _, f in flicker do
 	k.n += 1
 	if k.n == 1 then
 		local t = thingOf[if a.Size.Magnitude < b.Size.Magnitude then a else b]
-		report("FLICKER", true, t, `{a.Name} and {b.Name} have a side in exactly the same place ({n1(f[3])} square studs): the two colours will flicker`)
+		report("FLICKER", true, t, `{a.Name} and {b.Name} have a side in exactly the same place ({n1(f[3])} square studs): the two colours will flicker`, { made = blame(a), made2 = blame(b) })
 		k.f = found[#found] k.f.at = where(f[4])
 		k.back = behind[k.f] k.back.who, k.back.comp, k.back.shift = a.Name, {}, f[5] * 0.1
 	end

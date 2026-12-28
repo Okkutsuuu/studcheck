@@ -41,6 +41,48 @@ def whatif():
     a = t([{"thing": "Nope", "move": [1, 0, 0]}]); want("a thing that is not there is said", "there is no Nope" in a and "CHECK NOT DONE" in a, a)
     want("the map itself and its memory are untouched", hashlib.md5(edit("none").read_bytes()).hexdigest() == was and not list((tmp / "whatif").iterdir()))
 
+    # An unchanged map can still have a new proposed move.
+    saved, proposal = tmp / "already-scanned", tmp / "proposed.json"
+    run(edit("none"), saved, "--no-pictures")
+    prior = {p.name: p.read_bytes() for p in saved.iterdir() if p.is_file()}
+    proposal.write_text(json.dumps([{"thing": "Table", "move": [6, 0, 0]}]))
+    trial = run(edit("none"), saved, "--no-pictures", "--try", proposal)
+    want("a saved report cannot hide the result of a proposed move",
+         "TRIED ON A COPY" in trial and "NEW: 1" in trial and "FruitBowl" in trial, trial)
+    want("trying a move preserves all saved reports and memory",
+         prior == {p.name: p.read_bytes() for p in saved.iterdir() if p.is_file()})
+    want("unchanged normal scans still reuse the saved report",
+         "Nothing changed" in run(edit("none"), saved, "--no-pictures"))
+
+def gone(): # taking a thing away is not repairing it
+    o = tmp / "gone"; o.mkdir(); hood, bowl, away, floor = (o / f"{n}.json" for n in ("hood", "bowl", "away", "floor"))
+    hood.write_text('[{"thing": "ExtractorHood", "above": "Stove"}]'); away.write_text('[{"thing": "ExtractorHood", "take": true}]')
+    bowl.write_text('[{"thing": "FruitBowl", "on": "Table"}]'); floor.write_text('[{"thing": "Table", "take": true}, {"thing": "FruitBowl", "move": [0, -3.2, 0]}]')
+    with concurrent.futures.ThreadPoolExecutor(3) as pool:
+        a, b, c = pool.map(lambda x: run(*x), [(edit("stove"), o / "a", "--plan", hood, "--try", away), (edit("none"), o / "b", "--plan", bowl, "--try", floor), (edit("support"), o / "c", "--plan", bowl, "--pictures", "1")])
+    want("a thing that was taken away is not solved", "SOLVED: nothing" in a and "ExtractorHood (PLAN)" in line(a, "NOT SOLVED"), a)
+    want("a plan rule that lost its target is told", "Table" in line(b, "CANNOT BE CHECKED ANY MORE"), b)
+    want("a repair does not promise the right place when the plan's target is missing", "the plan wants it on Table, which is not in the map]" in c and "solves it]" not in line(c, "  FLOATING"), c)
+
+def script(kind, name, source): return f'<Item class="{kind}" referent="{name}"><Properties><string name="Name">{name}</string><ProtectedString name="Source">{source}</ProtectedString></Properties></Item>'
+def lines(): # which script line made it: through a helper in a module, a copy, and another name for Instance.new
+    p = tmp / "lines.rbxlx"; service = lambda n, x: f'<Item class="{n}" referent="{n}S"><Properties><string name="Name">{n}</string></Properties>{x}</Item>'
+    p.write_text('<roblox version="4">' + service("ReplicatedStorage", script("ModuleScript", "Kit", """--!strict
+return function(name: string, size: Vector3, at: Vector3): Part
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Position, p.Anchored, p.Parent = name, size, at, true, workspace
+	return p
+end""")) + service("ServerScriptService", script("Script", "Main", """local block = require(game.ReplicatedStorage.Kit)
+block("Ground", Vector3.new(80, 1, 80), Vector3.new(0, -0.5, 0))
+local crate = block("Crate", Vector3.new(3, 3, 3), Vector3.new(0, 1.5, 0))
+local copy = crate:Clone()
+copy.Position = Vector3.new(16, 4, 0) copy.Parent = workspace
+local new = Instance.new
+local s = new("Part") s.Name, s.Size, s.Position, s.Anchored, s.Parent = "Plank", Vector3.new(4, 1, 1), Vector3.new(-20, 6, 0), true, workspace
+block("Lamp", Vector3.new(1, 1, 1), Vector3.new(0, 9, 20))""")) + "</roblox>")
+    t = run(p, tmp / "lines", "--no-pictures"); at = {f["name"]: f.get("made") for f in json.loads((tmp / "lines/report.json").read_text())["found"]}
+    want("every mistake names the script line that made it", at.get("Crate") == ["Main:4"] and at.get("Plank") == ["Main:7"] and at.get("Lamp") == ["Kit:3", "Main:8"] and "{Kit:3 < Main:8}" in t, f"{at} {t}")
+
 def repairs(): # what it says that works is done here by hand, and checked by a fresh run
     place, o = HERE / "maps/city/broken1.rbxl", tmp / "city"; t = run(place, o, "--pictures", "1")
     F = [f for f in json.loads((o / "report.json").read_text())["found"] if f["sure"]]
@@ -50,9 +92,33 @@ def repairs(): # what it says that works is done here by hand, and checked by a 
     a.write_text(json.dumps([{"thing": lamp["path"], "at": lamp["at"], "move": [0, 0.4, 0]}])); r = run(place, tmp / "city3", "--try", a); want("(control) a smaller move does not solve it", "PendantLamp" not in r.split("NEW")[0], r)
     sedan = next(f for f in F if f["name"] == "WheelStop"); want("a stop under a parked car: the car moves, the stop is not pushed into the ground", "WhiteSedan" in sedan["repair"].get("say", ""), sedan)
 
+def incomplete():
+    moves = tmp / "trial.json"
+    moves.write_text("[]")
+    r = subprocess.run([sys.executable, HERE.parent / "studcheck.py", HERE / "tiny/9.rbxl",
+                        "--out", tmp / "incomplete", "--try", moves], capture_output=True, text=True)
+    want("a script failure prevents a successful trial on a partial map",
+         r.returncode == 2 and "script failed" in r.stdout and "NEW: nothing" not in r.stdout, r.stdout)
+
+def locked():
+    out = tmp / "locked"
+    run(edit("none"), out, "--no-pictures")
+    db = sqlite3.connect(out / "world.db")
+    try:
+        before = db.execute("select * from runs").fetchall()
+        db.execute("begin exclusive")
+        r = run(edit("none"), out, "--about", "Stove")
+    finally:
+        db.rollback()
+        db.close()
+    db = sqlite3.connect(out / "world.db")
+    after = db.execute("select * from runs").fetchall()
+    db.close()
+    want("a busy database keeps its history", bool(before) and before == after and "CHECK NOT DONE" in r, r)
+
 def steady():
     a, b = (run(HERE / "maps/hub/broken2.rbxl", tmp / f"hub{i}", "--no-pictures") for i in "ab"); want("the same map gives the same report, letter for letter", a == b and "FIX" in a)
 
-with concurrent.futures.ThreadPoolExecutor(5) as pool: jobs = [pool.submit(f) for f in (life, same, whatif, repairs, steady)]
+with concurrent.futures.ThreadPoolExecutor(5) as pool: jobs = [pool.submit(f) for f in (life, same, whatif, gone, lines, repairs, steady, incomplete, locked)]
 for j in jobs: j.result()
 sys.exit(bad > 0)

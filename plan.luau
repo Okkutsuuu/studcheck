@@ -145,7 +145,7 @@ return function(plan, visible, box, thingOf, report, print)
 							if not best or d < best then best, text, to = d, said, y end
 						end
 					end
-					if not any then print("@@N " .. rule[word]) elseif best then tell(x, text, nr, word, to) end
+					if not any then print("@@N " .. rule[word]) print("@@U " .. game:GetService("HttpService"):JSONEncode({ x.inst:GetFullName(), `{word} {rule[word]}` })) elseif best then tell(x, text, nr, word, to) end
 				end
 			end
 			if rule.size then
